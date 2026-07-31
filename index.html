@@ -127,22 +127,47 @@
 
             try {
                 const res = await fetch(
-                    'https://api-inference.huggingface.co/models/gpt2',
+                    'https://api-inference.huggingface.co/models/microsoft/DialoGPT-medium',
                     {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             inputs: q,
-                            parameters: { max_new_tokens: 80, temperature: 0.7, return_full_text: false }
+                            parameters: { max_new_tokens: 80, temperature: 0.7 }
                         })
                     }
                 );
+
+                if (!res.ok) {
+                    const errText = await res.text();
+                    console.error('API Error:', errText);
+                    addMessage('Model is waking up. Please try again in a moment.', 'aegis');
+                    statusEl.textContent = 'Online • Ready';
+                    return;
+                }
+
                 const data = await res.json();
-                const reply = data[0]?.generated_text?.trim() || 'I am not sure how to answer that.';
+                let reply = '';
+
+                if (Array.isArray(data) && data.length > 0) {
+                    if (typeof data[0] === 'string') {
+                        reply = data[0];
+                    } else if (data[0].generated_text) {
+                        reply = data[0].generated_text.trim();
+                    } else if (data[0].summary_text) {
+                        reply = data[0].summary_text.trim();
+                    }
+                }
+
+                if (!reply || reply.length < 2) {
+                    reply = 'Can you rephrase that? I want to give you the best answer.';
+                }
+
                 addMessage(reply, 'aegis');
                 speak(reply);
+                statusEl.textContent = 'Online • Ready';
             } catch (e) {
-                addMessage('Connection error. Please try again.', 'aegis');
+                addMessage('I am having trouble connecting. Please check your internet.', 'aegis');
                 statusEl.textContent = 'Offline';
             }
         }
