@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEGIS – Your AI Companion</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0a12;
+            color: #00e5ff;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { width: 100%; max-width: 650px; }
+        .header { text-align: center; margin-bottom: 20px; }
+        .title { font-size: 2.5rem; letter-spacing: 6px; font-weight: 300; }
+        .subtitle { font-size: 0.75rem; color: #0088aa; margin-top: 5px; text-transform: uppercase; letter-spacing: 3px; }
+        .waveform {
+            display: flex; align-items: flex-end; justify-content: center;
+            gap: 3px; height: 60px; margin: 15px 0;
+        }
+        .bar {
+            width: 5px; background: #00e5ff; border-radius: 3px;
+            transition: height 0.08s ease;
+        }
+        .chat-box {
+            background: #0d0d1a; border: 1px solid #00e5ff22;
+            border-radius: 12px; padding: 15px; min-height: 200px;
+            max-height: 400px; overflow-y: auto; margin-bottom: 15px;
+        }
+        .msg { margin-bottom: 12px; line-height: 1.5; }
+        .msg.user { color: #88ccff; }
+        .msg.aegis { color: #00e5ff; }
+        .input-row { display: flex; gap: 8px; }
+        #userInput {
+            flex: 1; padding: 14px; background: #0d0d1a;
+            border: 1px solid #00e5ff33; color: #00e5ff;
+            border-radius: 10px; outline: none; font-size: 1rem;
+        }
+        #userInput::placeholder { color: #004466; }
+        button {
+            padding: 14px 22px; background: #00e5ff15;
+            border: 1px solid #00e5ff44; color: #00e5ff;
+            border-radius: 10px; cursor: pointer; font-size: 1rem;
+            transition: background 0.2s;
+        }
+        button:hover { background: #00e5ff33; }
+        #status { text-align: center; font-size: 0.7rem; color: #0088aa; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="title">A E G I S</div>
+            <div class="subtitle">Autonomous Embedded General Intelligence System</div>
+        </div>
+        <div class="waveform" id="waveform"></div>
+        <div class="chat-box" id="chatBox">
+            <div class="msg aegis">Hello. I am AEGIS. Ask me anything.</div>
+        </div>
+        <div class="input-row">
+            <input type="text" id="userInput" placeholder="Type your message..."
+                onkeydown="if(event.key==='Enter') sendMessage()">
+            <button onclick="sendMessage()">Send</button>
+        </div>
+        <div id="status">Online • Ready</div>
+    </div>
+
+    <script>
+        // ========== WAVEFORM ==========
+        const bars = [];
+        const waveform = document.getElementById('waveform');
+        for (let i = 0; i < 40; i++) {
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            bar.style.height = '8px';
+            waveform.appendChild(bar);
+            bars.push(bar);
+        }
+        let speaking = false;
+        function animateWave() {
+            bars.forEach((bar, i) => {
+                const h = speaking
+                    ? Math.random() * 50 + 6
+                    : 4 + Math.sin(Date.now() / 400 + i * 0.4) * 3;
+                bar.style.height = h + 'px';
+            });
+            requestAnimationFrame(animateWave);
+        }
+        animateWave();
+
+        // ========== CHAT ==========
+        const chatBox = document.getElementById('chatBox');
+        const userInput = document.getElementById('userInput');
+        const statusEl = document.getElementById('status');
+
+        function addMessage(text, cls) {
+            const div = document.createElement('div');
+            div.className = 'msg ' + cls;
+            div.textContent = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'en-GB';
+                u.rate = 0.95;
+                u.onstart = () => { speaking = true; statusEl.textContent = 'Speaking...'; };
+                u.onend = () => { speaking = false; statusEl.textContent = 'Online • Ready'; };
+                speechSynthesis.speak(u);
+            }
+        }
+
+        async function sendMessage() {
+            const q = userInput.value.trim();
+            if (!q) return;
+            addMessage(q, 'user');
+            userInput.value = '';
+            statusEl.textContent = 'Thinking...';
+
+            try {
+                const res = await fetch(
+                    'https://api-inference.huggingface.co/models/gpt2',
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            inputs: q,
+                            parameters: { max_new_tokens: 80, temperature: 0.7, return_full_text: false }
+                        })
+                    }
+                );
+                const data = await res.json();
+                const reply = data[0]?.generated_text?.trim() || 'I am not sure how to answer that.';
+                addMessage(reply, 'aegis');
+                speak(reply);
+            } catch (e) {
+                addMessage('Connection error. Please try again.', 'aegis');
+                statusEl.textContent = 'Offline';
+            }
+        }
+    </script>
+</body>
+</html>
