@@ -13,18 +13,16 @@ test("health endpoint reports service identity", async () => {
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
-test("search endpoint redirects a bounded query to DuckDuckGo", async () => {
-  const response = await worker.fetch(new Request("https://browser.example/api/v1/search?q=hello%20world"), env);
-  assert.equal(response.status, 302);
-  assert.equal(new URL(response.headers.get("location")).hostname, "duckduckgo.com");
-  assert.equal(new URL(response.headers.get("location")).searchParams.get("q"), "hello world");
+test("search validates query, category and limit", async () => {
+  assert.equal((await worker.fetch(new Request("https://browser.example/api/v1/search"),env)).status,400);
+  assert.equal((await worker.fetch(new Request("https://browser.example/api/v1/search?q="+ "x".repeat(301)),env)).status,413);
+  assert.equal((await worker.fetch(new Request("https://browser.example/api/v1/search?q=test&type=madeup"),env)).status,400);
+  assert.equal((await worker.fetch(new Request("https://browser.example/api/v1/search?q=test&limit=100"),env)).status,400);
 });
 
-test("search endpoint rejects missing and oversized queries", async () => {
-  const missing = await worker.fetch(new Request("https://browser.example/api/v1/search"), env);
-  assert.equal(missing.status, 400);
-  const long = await worker.fetch(new Request("https://browser.example/api/v1/search?q=" + "x".repeat(501)), env);
-  assert.equal(long.status, 413);
+test("autocomplete handles an empty query without upstream calls", async () => {
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/autocomplete"),env);
+  assert.deepEqual(await response.json(),{suggestions:[]});
 });
 
 test("API rejects cross-origin requests", async () => {
