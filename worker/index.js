@@ -4,6 +4,7 @@ import { handleData } from "./data.js";
 import { getNews, getTrending } from "./news.js";
 import { handleCrawl } from "./crawl.js";
 import { getAdBlockFilters } from "./adblock.js";
+import { checkUrlSafety } from "./security.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
@@ -43,6 +44,12 @@ export default {
     }
     if (url.pathname === API_PREFIX + "news/trending" && request.method === "GET") {
       return json({topics:await getTrending(url.origin)});
+    }
+    if (url.pathname === API_PREFIX + "security/check-url" && request.method === "POST") {
+      const body=await request.json().catch(()=>null);
+      if(typeof body?.url!=="string"||body.url.length>2048)return json({error:"Provide a valid URL to check."},400);
+      const result=await checkUrlSafety(body.url,url.origin);
+      return json(result,result.status==="invalid"?400:200);
     }
     if (url.pathname === API_PREFIX + "search" && request.method === "GET") {
       const query = (url.searchParams.get("q") || "").trim();
