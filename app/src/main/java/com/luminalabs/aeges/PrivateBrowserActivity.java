@@ -27,6 +27,7 @@ public final class PrivateBrowserActivity extends Activity {
         web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
             Uri uri=r.getUrl();String scheme=uri.getScheme()==null?"":uri.getScheme().toLowerCase(java.util.Locale.ROOT);
             if(scheme.equals("http")||scheme.equals("https"))return false;
+            if(!r.hasGesture())return true;
             try{startActivity(scheme.equals("intent")?android.content.Intent.parseUri(uri.toString(),android.content.Intent.URI_INTENT_SCHEME):new android.content.Intent(android.content.Intent.ACTION_VIEW,uri));}catch(Exception ignored){}
             return true;
         }@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){if(AdBlocker.shouldBlock(r.getUrl().toString()))return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,r);}@Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap b){address.setText(u);}});
