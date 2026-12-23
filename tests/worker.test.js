@@ -193,3 +193,22 @@ test("cache management endpoints require an authenticated account", async () => 
   const clear=await worker.fetch(new Request("https://browser.example/api/v1/cache/clear",{method:"POST"}),{...env,DB:db});
   assert.equal(clear.status,401);
 });
+
+test("all-category metasearch fans out across the configured public adapters", async () => {
+  const originalFetch=globalThis.fetch,hosts=new Set();
+  globalThis.fetch=async(input)=>{
+    hosts.add(new URL(String(input)).hostname);
+    return Response.json({});
+  };
+  try{
+    const response=await worker.fetch(new Request("https://browser.example/api/v1/search?q=distributed+systems&type=all&limit=10"),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.type,"all");
+    assert.ok(hosts.has("api.crossref.org"));
+    assert.ok(hosts.has("crates.io"));
+    assert.ok(hosts.has("api.openaire.eu"));
+    assert.ok(hosts.has("api.dailymotion.com")===false);
+    assert.ok(hosts.size>=25);
+  }finally{globalThis.fetch=originalFetch;}
+});
