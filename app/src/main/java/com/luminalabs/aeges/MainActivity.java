@@ -202,6 +202,10 @@ public final class MainActivity extends Activity {
         }catch(Exception ignored){}finally{if(c!=null)c.close();}
         api.pushEvents(events,(data,error)->toast(error==null?"Local browser data synced to Aeges Cloudflare database":"Cloud sync incomplete: "+error));
     }
+    private void showBackendStatus(){
+        if(!api.isConfigured()){toast("Set the Cloudflare backend URL first");return;}
+        api.request("GET","/api/v1/health",null,(health,error)->{if(error!=null){toast("Backend unavailable: "+error);return;}api.request("GET","/api/v1/cache/stats",null,(cache,cacheError)->{StringBuilder info=new StringBuilder("Service: ").append(health.optString("status")).append("\nPlatform: ").append(health.optString("platform")).append("\nActive accounts: ").append(health.optInt("users")).append("\nConnected devices: ").append(health.optInt("activeDevices")).append("\nTotal requests: ").append(health.optLong("totalRequests")).append("\nSearch cache: ").append(cacheError==null?cache.optInt("size")+" entries":"unavailable");if(api.isSignedIn())api.request("GET","/api/v1/relay/status",null,(relay,relayError)->{if(relayError==null)info.append("\nRelay devices: ").append(relay.optInt("connectedDevices")).append("\nPending operations: ").append(relay.optInt("pendingOperations"));new AlertDialog.Builder(this).setTitle("Aeges backend status").setMessage(info.toString()).setPositiveButton("OK",null).show();});else new AlertDialog.Builder(this).setTitle("Aeges backend status").setMessage(info.toString()).setPositiveButton("OK",null).show();});});
+    }
     private void showBackendSettings(){
         EditText input=new EditText(this);input.setSingleLine(true);input.setText(api.getBackendUrl());input.setHint("https://your-worker.workers.dev");input.setTextColor(0xff111111);
         new AlertDialog.Builder(this).setTitle("Cloudflare backend URL").setMessage("Enter the HTTPS URL of the Aeges Worker.").setView(input).setPositiveButton("Save",(d,w)->{try{api.setBackendUrl(input.getText().toString());api.request("GET","/api/v1/health",null,(data,error)->toast(error==null?"Cloudflare backend connected":"Backend check failed: "+error));}catch(Exception e){toast(e.getMessage());}}).setNegativeButton("Cancel",null).show();
@@ -218,7 +222,7 @@ public final class MainActivity extends Activity {
     }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Search AEGIS","News feed","Account","Cloudflare backend","Add-ons","Cloud downloads","Check current website","Bookmarks","History","Downloads","Reading list","Settings"};
+        String[] options={"Search AEGIS","News feed","Account","Cloudflare backend","Add-ons","Cloud downloads","Check current website","Bookmarks","History","Downloads","Reading list","Backend status","Settings"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSearchPrompt();
             else if(which==1)showNews();
@@ -231,6 +235,7 @@ public final class MainActivity extends Activity {
             else if(which==8){if(api.isSignedIn())showCloudRows("/api/v1/history?limit=100","history");else showHistory();}
             else if(which==9)showSavedRows("downloads","title","url");
             else if(which==10){if(api.isSignedIn())showCloudRows("/api/v1/reading-list","items");else showSavedRows("reading_list","title","url");}
+            else if(which==11)showBackendStatus();
             else showSettings();
         }).show();
     }
