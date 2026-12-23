@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
     private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
-    private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab,loaded; }
+    private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab,loaded,readerMode,darkMode; }
     @Override public void onCreate(Bundle b) {
         super.onCreate(b); db=new BrowserDb(this); AdBlocker.loadCache(this); buildUi(); restoreTabs(); if(!BrowserApi.baseUrl(this).isEmpty())AdBlocker.update(this,(count,error)->{}); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
@@ -228,15 +228,18 @@ public final class MainActivity extends Activity {
     }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","News","Settings","Aeges account"};
+        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","News","Settings","Aeges account"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
             else if(which==2)showSavedRows("downloads","title","url");
             else if(which==3)showSavedRows("reading_list","title","url");
             else if(which==4)saveCurrentToReadingList();
-            else if(which==5)showNews();
-            else if(which==6)showSettings();
+            else if(which==5)toggleReaderMode();
+            else if(which==6)toggleDarkMode();
+            else if(which==7)captureScreenshot();
+            else if(which==8)showNews();
+            else if(which==9)showSettings();
             else showAccount();
         }).show();
     }
@@ -266,6 +269,43 @@ public final class MainActivity extends Activity {
             AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("History").setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setPositiveButton("Close",null);
             b.setNeutralButton("Clear history",(d,w)->BrowserApi.delete(this,"/api/v1/history",(result,err)->toast(err==null?"History cleared":"Unable to clear history: "+err)));b.show();
         });
+    }
+    private void toggleReaderMode(){
+        Tab t=current();if(t==null||t.url.isEmpty())return;
+        if(t.readerMode){t.readerMode=false;t.view.reload();return;}
+        t.readerMode=true;
+        String script="(function(){var nodes=[...document.querySelectorAll('article,main,[role=main]')];var best=nodes.sort((a,b)=>(b.innerText||'').length-(a.innerText||'').length)[0]||document.body;var text=(best.innerText||document.body.innerText||'').trim();var title=document.title;document.body.innerHTML='';var style=document.createElement('style');style.textContent='body{max-width:760px;margin:40px auto;padding:0 22px;background:#fff;color:#222;font:19px/1.75 Georgia,serif}h1{font:bold 32px/1.2 sans-serif}article{white-space:pre-wrap}';document.head.appendChild(style);var h=document.createElement('h1');h.textContent=title;var article=document.createElement('article');article.textContent=text;document.body.append(h,article);})()";
+        t.view.evaluateJavascript(script,null);toast("Reader mode enabled. Reload the page to exit.");
+    }
+    private void toggleDarkMode(){
+        Tab t=current();if(t==null)return;t.darkMode=!t.darkMode;
+        String script=t.darkMode
+            ? "(function(){if(document.getElementById('aeges-dark-mode'))return;var s=document.createElement('style');s.id='aeges-dark-mode';s.textContent='html{background:#111!important;filter:invert(.88) hue-rotate(180deg)}img,video,iframe,canvas{filter:invert(1) hue-rotate(180deg)}';document.documentElement.appendChild(s)})()"
+            : "(function(){var s=document.getElementById('aeges-dark-mode');if(s)s.remove()})()";
+        t.view.evaluateJavascript(script,null);
+    }
+    private void captureScreenshot(){
+        Tab t=current();if(t==null||t.view.getWidth()<=0||t.view.getHeight()<=0){toast("No page to capture.");return;}
+        android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(t.view.getWidth(),t.view.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+        t.view.draw(new android.graphics.Canvas(bitmap));
+        new Thread(()->{
+            java.io.OutputStream out=null;
+            try{
+                String name="Aeges-"+System.currentTimeMillis()+".png";
+                if(Build.VERSION.SDK_INT>=29){
+                    android.content.ContentValues values=new android.content.ContentValues();values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,name);values.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,android.os.Environment.DIRECTORY_PICTURES+"/Aeges");values.put(android.provider.MediaStore.Images.Media.IS_PENDING,1);
+                    Uri uri=getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+                    if(uri==null)throw new java.io.IOException("Unable to create screenshot file.");
+                    out=getContentResolver().openOutputStream(uri);bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);out.close();out=null;
+                    values.clear();values.put(android.provider.MediaStore.Images.Media.IS_PENDING,0);getContentResolver().update(uri,values,null,null);
+                }else{
+                    java.io.File dir=new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES),"Aeges");if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException("Unable to create screenshot folder.");
+                    out=new java.io.FileOutputStream(new java.io.File(dir,name));bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+                }
+                runOnUiThread(()->toast("Screenshot saved to Pictures/Aeges."));
+            }catch(Exception e){runOnUiThread(()->toast("Screenshot failed: "+e.getMessage()));}
+            finally{try{if(out!=null)out.close();}catch(Exception ignored){}bitmap.recycle();}
+        },"aeges-screenshot").start();
     }
     private void saveCurrentToReadingList(){
         Tab t=current();if(t==null||t.url.isEmpty()){toast("No page to save.");return;}
