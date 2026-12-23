@@ -501,7 +501,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
             if(w==0){boolean desktop=getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("desktop",false);desktop=!desktop;getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
             else if(w==1)showSearchCategoryDialog();
-            else if(w==2)BrowserApi.delete(this,"/api/v1/history",(data,error)->toast(error==null?"History cleared":error));
+            else if(w==2)clearSyncedHistory("Browsing and search history cleared.");
             else if(w==3){for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
             else if(w==4)clearCookiesAndSiteData();
             else if(w==5)showBackendUrlDialog();
@@ -551,6 +551,14 @@ public final class MainActivity extends Activity {
             }).setPositiveButton("Done",null).show();
         });
     }
+    private void clearSyncedHistory(String successMessage){
+        BrowserApi.delete(this,"/api/v1/history",(data,error)->{
+            BrowserApi.delete(this,"/api/v1/search/history",(searchData,searchError)->{
+                if(error==null&&searchError==null)toast(successMessage);
+                else toast("Device data cleared; one or more synced history stores could not be cleared.");
+            });
+        });
+    }
     private void clearCookiesAndSiteData(){
         new AlertDialog.Builder(this).setMessage("Clear cookies, cached site data, form data and browsing history on this device?")
             .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{
@@ -558,7 +566,7 @@ public final class MainActivity extends Activity {
                 android.webkit.WebStorage.getInstance().deleteAllData();
                 for(Tab tab:tabs){tab.view.clearCache(true);tab.view.clearFormData();tab.view.clearHistory();}
                 db.clearSitePermissions();
-                BrowserApi.delete(this,"/api/v1/history",(data,error)->toast(error==null?"Cookies, site data and history cleared.":"Device data cleared; history sync failed: "+error));
+                clearSyncedHistory("Cookies, site data and history cleared.");
             }).show();
     }
     private void showCacheStats(){
