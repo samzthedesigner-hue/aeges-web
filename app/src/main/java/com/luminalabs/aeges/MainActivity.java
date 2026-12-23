@@ -206,15 +206,28 @@ public final class MainActivity extends Activity {
         for(int i=0;i<tabs.size();i++){Tab t=tabs.get(i);if(t.privateTab)continue;urls.add(t.url);titles.add(t.title);if(i==active)selected=urls.size()-1;}
         db.saveTabs(urls,titles,selected);
     }
+    private String fallbackSearchUrl(String query){
+        String q=Uri.encode(query),category=BrowserApi.searchCategory(this);
+        switch(category){
+            case "images":return "https://duckduckgo.com/?q="+q+"&iax=images&ia=images";
+            case "videos":return "https://duckduckgo.com/?q="+q+"&iax=videos&ia=videos";
+            case "academic":return "https://scholar.google.com/scholar?q="+q;
+            case "books":return "https://books.google.com/books?q="+q;
+            case "news":return "https://news.google.com/search?q="+q;
+            case "programming":return "https://duckduckgo.com/?q="+Uri.encode("site:github.com OR site:stackoverflow.com "+query);
+            case "education":return "https://duckduckgo.com/?q="+Uri.encode(query+" education");
+            default:return "https://duckduckgo.com/?q="+q;
+        }
+    }
     private void navigate(String raw){
         String q=raw.trim();if(q.isEmpty())return;
         String url;
         if(q.matches("(?i)^https?://.*"))url=q;
         else if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$"))url="https://"+q;
         else {
-            if(BrowserApi.baseUrl(this).isEmpty()){url="https://duckduckgo.com/?q="+Uri.encode(q);current().view.loadUrl(url);current().url=url;current().loaded=true;return;}
+            if(BrowserApi.baseUrl(this).isEmpty()){url=fallbackSearchUrl(q);current().view.loadUrl(url);current().url=url;current().loaded=true;return;}
             final String query=q;BrowserApi.search(this,query,(data,error)->{
-                if(error!=null){current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(query));return;}
+                if(error!=null){String fallback=fallbackSearchUrl(query);current().view.loadUrl(fallback);current().url=fallback;return;}
                 current().internalPage=true;current().homePage=false;current().internalAddress=query;current().url="";current().view.loadDataWithBaseURL("https://aeges.search/",searchHtml(data,query),"text/html","UTF-8",null);
             });return;
         }
