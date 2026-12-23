@@ -15,6 +15,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate D1 migrations with SQLite
+        run: |
+          python - <<'PY'
+          import pathlib
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          for migration in sorted(pathlib.Path("migrations").glob("*.sql")):
+              db.executescript(migration.read_text())
+              print("Applied", migration)
+          db.close()
+          PY
       - run: npm install
       - run: npm run check
   android-build:
