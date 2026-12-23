@@ -72,6 +72,7 @@ public final class BrowserApi {
     }
     public static void post(Context c,String path,JSONObject body,Callback cb){request(c,"POST",path,body,true,cb);}
     public static void postPublic(Context c,String path,JSONObject body,Callback cb){request(c,"POST",path,body,false,cb);}
+    public static void putSetting(Context c,String key,String value,Callback cb){JSONObject body=new JSONObject();try{body.put("key",key);body.put("value",value);}catch(Exception ignored){}request(c,"PUT","/api/v1/settings",body,true,cb);}
     public static void delete(Context c,String path,Callback cb){request(c,"DELETE",path,null,true,cb);}
     private static void request(Context context,String method,String path,JSONObject body,boolean authenticated,Callback callback){
         final Context app=context.getApplicationContext();
