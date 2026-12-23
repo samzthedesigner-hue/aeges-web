@@ -7,7 +7,7 @@ import {downloadRoutes} from "./lib/downloads.js";
 import {newsRoutes,refreshNews} from "./lib/news.js";
 import {addonsRoutes} from "./lib/addons.js";
 import {clientRoutes,browserDataRoutes} from "./lib/relay.js";
-import {securityRoutes} from "./lib/security.js";
+import {securityRoutes,refreshThreatDomains} from "./lib/security.js";
 import {healthRoutes} from "./lib/health.js";
 const legacy={"/api/health":"/api/v1/health","/api/register":"/api/v1/register","/api/heartbeat":"/api/v1/heartbeat","/api/disconnect":"/api/v1/disconnect","/api/search":"/api/v1/search","/api/autocomplete":"/api/v1/autocomplete","/api/crawl":"/api/v1/crawl","/api/crawl/topic":"/api/v1/crawl/topic","/api/news":"/api/v1/news","/api/news/trending":"/api/v1/news/trending","/api/addons/list":"/api/v1/addons/list","/api/addons/repository":"/api/v1/addons/repository","/api/addons/install":"/api/v1/addons/install","/api/addons/uninstall":"/api/v1/addons/uninstall","/api/addons/toggle":"/api/v1/addons/toggle","/api/addons/execute":"/api/v1/addons/execute","/api/relay/sync":"/api/v1/relay/sync","/api/relay/status":"/api/v1/relay/status","/api/relay/pending":"/api/v1/relay/pending","/api/relay/clear":"/api/v1/relay/clear","/api/cache/clear":"/api/v1/cache/clear","/api/cache/stats":"/api/v1/cache/stats","/api/privacy/incognito":"/api/v1/privacy/incognito","/api/privacy/clear-data":"/api/v1/privacy/clear-data","/api/security/check-url":"/api/v1/security/check-url"};
 function normalizePath(path,url){if(path==="/api/search/images")return"/api/v1/search/images";if(path==="/api/search/videos")return"/api/v1/search/videos";if(path==="/api/search/news"){url.searchParams.set("type","news");return"/api/v1/search";}if(path==="/api/search/academic"){url.searchParams.set("type","academic");return"/api/v1/search";}if(path==="/api/download")return"/api/v1/downloads";const old=path.match(/^\/api\/download\/([^/]+)(?:\/(file|pause|resume|cancel))?$/);if(old)return"/api/v1/downloads/"+old[1]+(old[2]?"/"+old[2]:"");return legacy[path]||path;}
@@ -20,6 +20,7 @@ async function dispatch(request,env,ctx,path,user){
  const media=await mediaSearchRoutes(request,path);if(media)return media;
  if(path==="/api/v1/security/check-url"){const checked=await securityRoutes(request,env,path,user);if(checked)return checked;}
  for(const handler of [searchRoutes,newsRoutes,healthRoutes]){const r=await handler(request,env,path,user);if(r)return r;}
+ if(path==="/api/v1/security/refresh-threats"&&request.method==="POST"){if(!env.ADMIN_TOKEN||request.headers.get("x-aeges-admin-token")!==env.ADMIN_TOKEN)return json({error:"Forbidden"},403);const count=await refreshThreatDomains(env);return json({status:"refreshed",domains:count});}
  if(path==="/api/v1/news/refresh"&&request.method==="POST"){if(!env.ADMIN_TOKEN||request.headers.get("x-aeges-admin-token")!==env.ADMIN_TOKEN)return json({error:"Forbidden"},403);const n=await refreshNews(env,new URL(request.url).searchParams.get("category")||"all");return json({status:"refreshed",updated:n});}
  if(path==="/api/v1/cache/clear"&&request.method==="POST"){if(!env.ADMIN_TOKEN||request.headers.get("x-aeges-admin-token")!==env.ADMIN_TOKEN)return json({error:"Forbidden"},403);await env.DB.prepare("DELETE FROM search_cache").run();return json({status:"cleared"});}
  if(!user)return json({error:"Authentication required"},401);
@@ -42,5 +43,5 @@ export default {
    return await dispatch(request,env,ctx,path,user);
   }catch(error){console.error("Aeges API error",path,error);return json({error:"Internal server error",requestId:crypto.randomUUID()},500);}
  },
- async scheduled(controller,env,ctx){ctx.waitUntil(refreshNews(env,"all").catch(error=>console.error("News refresh failed",error)));}
+ async scheduled(controller,env,ctx){ctx.waitUntil(Promise.allSettled([refreshNews(env,"all"),refreshThreatDomains(env)]).then(results=>{for(const r of results)if(r.status==="rejected")console.error("Scheduled Aeges backend task failed",r.reason);}));}
 };
