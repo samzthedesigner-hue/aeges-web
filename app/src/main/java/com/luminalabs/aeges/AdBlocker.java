@@ -11,6 +11,9 @@ public final class AdBlocker {
     public interface UpdateCallback { void complete(int count,String error); }
     private static final Set<String> BLOCKED=ConcurrentHashMap.newKeySet();
     private static final String CACHE_FILE="aeges-adblock-domains.txt";
+    private static volatile boolean enabled=true;
+    public static void setEnabled(boolean value){enabled=value;}
+    public static boolean isEnabled(){return enabled;}
     static {
         BLOCKED.addAll(Arrays.asList("doubleclick.net","googlesyndication.com","googleadservices.com","adnxs.com","adsrvr.org","taboola.com","outbrain.com","scorecardresearch.com","amazon-adsystem.com","adservice.google.com","pagead2.googlesyndication.com"));
     }
