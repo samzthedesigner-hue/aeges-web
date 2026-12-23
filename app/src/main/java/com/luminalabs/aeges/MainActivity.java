@@ -322,10 +322,10 @@ public final class MainActivity extends Activity {
     private void showSearchHistory(){
         BrowserApi.get(this,"/api/v1/search/history",(data,error)->{
             if(error!=null){toast(error);return;}
-            org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),queries=new ArrayList<>(),ids=new ArrayList<>();
-            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String query=row.optString("query");labels.add(query+" · "+row.optString("category"));queries.add(query);ids.add(row.optString("id"));}}
+            org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),queries=new ArrayList<>(),categories=new ArrayList<>(),ids=new ArrayList<>();
+            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String query=row.optString("query");String category=row.optString("category","all");labels.add(query+" · "+category);queries.add(query);categories.add(category);ids.add(row.optString("id"));}}
             if(labels.isEmpty()){new AlertDialog.Builder(this).setTitle("Search history").setMessage("No saved searches.").setPositiveButton("OK",null).show();return;}
-            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Search history").setItems(labels.toArray(new String[0]),(d,w)->navigate(queries.get(w))).setNegativeButton("Close",null).create();
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Search history").setItems(labels.toArray(new String[0]),(d,w)->{BrowserApi.setSearchCategory(this,categories.get(w));BrowserApi.putSetting(this,"search_category",categories.get(w),(saved,saveError)->{});navigate(queries.get(w));}).setNegativeButton("Close",null).create();
             dialog.setOnShowListener(shown->dialog.getListView().setOnItemLongClickListener((parent,view,position,itemId)->{
                 new AlertDialog.Builder(this).setMessage("Remove this search?").setNegativeButton("Cancel",null)
                     .setPositiveButton("Remove",(confirm,which)->BrowserApi.delete(this,"/api/v1/search/history/"+ids.get(position),(result,err)->{
