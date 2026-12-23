@@ -1,8 +1,9 @@
+import { cacheHit, cacheMiss, cacheWrite } from "./cache_metrics.js";
 const SOURCE="https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts";
 export async function getAdBlockFilters(origin="https://aeges.invalid"){
   const cache=globalThis.caches?.default;
   const key=new Request(new URL("/__aeges-cache/adblock/hosts-v1",origin));
-  if(cache){const hit=await cache.match(key);if(hit)return hit;}
+  if(cache){const hit=await cache.match(key);if(hit){cacheHit(key.url);return hit;}cacheMiss();}else cacheMiss();
   const response=await fetch(SOURCE,{headers:{"accept":"text/plain"},signal:AbortSignal.timeout(9000)});
   if(!response.ok)throw new Error("Filter source unavailable.");
   const text=await response.text();
@@ -23,6 +24,6 @@ export async function getAdBlockFilters(origin="https://aeges.invalid"){
   }
   const payload={source:SOURCE,updated_at:new Date().toISOString(),count:domains.size,domains:[...domains]};
   const result=new Response(JSON.stringify(payload),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"public, max-age=43200","x-content-type-options":"nosniff"}});
-  if(cache)await cache.put(key,result.clone());
+  if(cache){await cache.put(key,result.clone());cacheWrite(key.url);}
   return result;
 }
