@@ -15,7 +15,7 @@
   // "d1_databases": [{"binding":"DB","database_name":"aeges-browser-db","database_id":"<created-database-id>","migrations_dir":"migrations"}],
   // "r2_buckets": [{"binding":"FILES","bucket_name":"aeges-browser-files"}],
   // "queues": {
-  //   "producers": [{"binding":"DOWNLOAD_QUEUE","queue":"aeges-downloads"}],
-  //   "consumers": [{"queue":"aeges-downloads","max_batch_size":1,"max_batch_timeout":5,"max_retries":3}]
+  //   "producers": [{"binding":"DOWNLOAD_QUEUE","queue":"aeges-downloads"},{"binding":"CRAWL_QUEUE","queue":"aeges-crawl"}],
+  //   "consumers": [{"queue":"aeges-downloads","max_batch_size":1,"max_batch_timeout":5,"max_retries":3},{"queue":"aeges-crawl","max_batch_size":1,"max_batch_timeout":5,"max_retries":3}]
   // }
 }

@@ -49,6 +49,8 @@ db.execute("INSERT INTO auth_sessions(id,user_id,token_hash,created_at,expires_a
            ("auth-session-1", uid, "token-hash", now, now + 3600))
 columns = {row[1] for row in db.execute("PRAGMA table_info(download_jobs)")}
 assert {"file_type", "progress", "upload_id", "parts_json"}.issubset(columns)
+crawl_columns = {row[1] for row in db.execute("PRAGMA table_info(crawl_tasks)")}
+assert "max_depth" in crawl_columns
 db.commit()
 
 assert db.execute("SELECT COUNT(*) FROM crawl_fts WHERE crawl_fts MATCH 'Example'").fetchone()[0] == 1

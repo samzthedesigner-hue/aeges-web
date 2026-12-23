@@ -8,7 +8,7 @@ AI features are intentionally excluded.
 
 - **Android app:** native browser interface and rendering engine; tabs, navigation, website permissions, private profile, local web cache, native downloads and browser interactions.
 - **Cloudflare Worker:** Aeges API, authentication, search aggregation, crawler coordination, news, add-on catalogue/permissions, security checks, device relay and sync.
-- **Cloudflare D1:** authoritative backend database for users, sessions, devices, preferences, browser sync events, search cache, crawled pages and jobs, downloads, news, add-ons, relay operations, privacy state and threat-domain records.
+- **Cloudflare D1:** authoritative backend database for users, sessions, devices, preferences, browser sync events, one-hour/1,000-entry search cache, crawled pages and jobs, downloads, news, add-ons, relay operations, privacy state and threat-domain records.
 - **Cloudflare R2:** server-side file storage for downloads and other backend-owned files.
 - **Android SQLite:** client-side cache and local-only browser-engine state. It is not the authoritative cloud database. Passwords and session secrets must never be stored as plaintext or copied into shared browser sync records.
 - **PWA/web shell:** optional companion surface only; not the primary browser runtime.
@@ -17,9 +17,9 @@ AI features are intentionally excluded.
 
 The AEGIS Knowledge Engine feature set is being adapted to Cloudflare Workers and D1 rather than deploying its Flask/Python/Render implementation unchanged.
 
-- Meta-search categories: general, programming, academic, books, social, news and education; 30+ provider adapters across the AEGIS categories; live provider queries, deduplication, relevance ranking, Wikipedia/DuckDuckGo autocomplete, Wikimedia Commons/Open Library/Gutendex image search, Internet Archive video search and search-source discovery.
-- Web crawling: robots.txt checks, bounded same-origin topic crawling, content and metadata extraction, link discovery, indexed storage and crawl-job status/search.
-- Downloads: server-managed download jobs, safe URL validation, R2 object storage, status metadata and file retrieval.
+- Meta-search categories: general, programming, academic, books, social, news and education; 30+ provider adapters across the AEGIS categories; up to 15 concurrent provider queries, deduplication, relevance ranking, Wikipedia/DuckDuckGo autocomplete, Wikimedia Commons/Open Library/Gutendex image search, Internet Archive video search and search-source discovery.
+- Web crawling: robots.txt checks, robots.txt-aware crawling with a two-second request delay, bounded same-origin topic crawling (up to 50 pages and depth 3 when the optional crawl queue is bound), content/metadata extraction, link discovery, indexed storage and crawl-job status/search. A scheduled recovery pass resumes interrupted non-queue jobs.
+- Downloads: server-managed download jobs, safe URL validation, R2 multipart object storage, persisted progress, pause/resume/cancel, a 500 MB cap, safe redirect validation and file retrieval. The optional download queue continues large files across Worker invocations.
 - News: All configured AEGIS RSS/Atom feeds across general, technology, science, programming and academic categories; parallel scheduled refresh every 15 minutes and trending feed.
 - Authentication: Aeges-owned email/password accounts, PBKDF2 password hashing, bearer sessions, logout/revocation, password change/reset and email-verification token workflows. No Supabase, Firebase, Google OAuth or external authentication database.
 - Add-ons: built-in/catalogue entries, search/sort/popularity/rating, install/uninstall/toggle and per-user permission grants. Executable extension code is delegated to the Android permission-controlled extension runtime; arbitrary server-side script evaluation is deliberately prohibited.

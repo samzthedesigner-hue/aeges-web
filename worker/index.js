@@ -2,7 +2,7 @@ import {json,rateLimit,authenticated} from "./lib/http.js";
 import {authRoutes} from "./lib/auth.js";
 import {searchRoutes,searchSourceCatalog} from "./lib/search.js";
 import {mediaSearchRoutes} from "./lib/media-search.js";
-import {crawlerRoutes} from "./lib/crawler.js";
+import {crawlerRoutes,processCrawlStep,resumeCrawlJobs} from "./lib/crawler.js";
 import {downloadRoutes,processDownload} from "./lib/downloads.js";
 import {newsRoutes,refreshNews} from "./lib/news.js";
 import {addonsRoutes} from "./lib/addons.js";
@@ -43,6 +43,6 @@ export default {
    return await dispatch(request,env,ctx,path,user);
   }catch(error){console.error("Aeges API error",path,error);return json({error:"Internal server error",requestId:crypto.randomUUID()},500);}
  },
- async scheduled(controller,env,ctx){ctx.waitUntil(Promise.allSettled([refreshNews(env,"all"),refreshThreatDomains(env)]).then(results=>{for(const r of results)if(r.status==="rejected")console.error("Scheduled Aeges backend task failed",r.reason);}));},
- async queue(batch,env,ctx){if(batch.queue==="aeges-downloads"){for(const message of batch.messages){const job=message.body||{};try{await processDownload(env,job.downloadId,job.ownerId);message.ack();}catch(error){console.error("Download queue task failed",error);message.retry();}}}}
+ async scheduled(controller,env,ctx){const t=Math.floor(Date.now()/1000);const cleanup=env.DB.batch([env.DB.prepare("DELETE FROM search_cache WHERE expires_at<?").bind(t),env.DB.prepare("DELETE FROM request_limits WHERE window_start<?").bind(t-3600),env.DB.prepare("DELETE FROM auth_tokens WHERE expires_at<? AND consumed_at IS NOT NULL").bind(t-86400),env.DB.prepare("DELETE FROM relay_operations WHERE acknowledged_at IS NOT NULL AND acknowledged_at<?").bind(t-2592000),env.DB.prepare("DELETE FROM news_items WHERE fetched_at<?").bind(t-2592000)]);ctx.waitUntil(Promise.allSettled([refreshNews(env,"all"),refreshThreatDomains(env),resumeCrawlJobs(env),cleanup]).then(results=>{for(const r of results)if(r.status==="rejected")console.error("Scheduled Aeges backend task failed",r.reason);}));},
+ async queue(batch,env,ctx){for(const message of batch.messages){const job=message.body||{};try{if(batch.queue==="aeges-downloads")await processDownload(env,job.downloadId,job.ownerId);else if(batch.queue==="aeges-crawl")await processCrawlStep(env,job.jobId,job.ownerId);else{message.ack();continue;}message.ack();}catch(error){console.error("Aeges queue task failed",batch.queue,error);message.retry();}}}
 };

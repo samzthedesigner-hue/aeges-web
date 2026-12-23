@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS crawl_pages (id TEXT PRIMARY KEY,owner_id TEXT REFERE
 CREATE INDEX IF NOT EXISTS crawl_pages_domain ON crawl_pages(domain,crawled_at DESC);
 CREATE VIRTUAL TABLE IF NOT EXISTS crawl_fts USING fts5(page_id UNINDEXED,title,description,text_content,tokenize='porter unicode61');
 CREATE TABLE IF NOT EXISTS crawl_tasks (id TEXT PRIMARY KEY,owner_id TEXT REFERENCES auth_users(id) ON DELETE CASCADE,seed_url TEXT NOT NULL,status TEXT NOT NULL,max_pages INTEGER NOT NULL,pages_crawled INTEGER NOT NULL DEFAULT 0,error TEXT,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,finished_at INTEGER);
+ALTER TABLE crawl_tasks ADD COLUMN max_depth INTEGER NOT NULL DEFAULT 2;
 CREATE TABLE IF NOT EXISTS crawl_queue (id TEXT PRIMARY KEY,job_id TEXT NOT NULL REFERENCES crawl_tasks(id) ON DELETE CASCADE,url TEXT NOT NULL,depth INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'pending',UNIQUE(job_id,url));
 CREATE INDEX IF NOT EXISTS crawl_queue_pending ON crawl_queue(job_id,status);
 CREATE UNIQUE INDEX IF NOT EXISTS reading_list_user_url ON reading_list(user_id,url);

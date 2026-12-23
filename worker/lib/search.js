@@ -51,6 +51,7 @@ const providers={
  searxng:async(q,n)=>{for(const host of ["https://searx.be","https://searx.tiekoetter.com","https://searx.fmac.xyz"]){try{const d=await(await get(host+"/search?q="+enc(q)+"&format=json")).json();if(d.results?.length)return d.results.slice(0,n).map(x=>result(x.title,x.url,x.content,"searxng","web"));}catch{}}return[];},
  mojeek:async(q)=>[result("Mojeek search: "+q,"https://www.mojeek.com/search?q="+enc(q),"Web search","mojeek","web")]
 };
+async function mapLimited(items,limit,fn){const out=new Array(items.length);let next=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=next++;if(i>=items.length)return;try{out[i]={status:"fulfilled",value:await fn(items[i])};}catch(reason){out[i]={status:"rejected",reason};}}}));return out;}
 function rank(items,q) {
  const terms=q.toLowerCase().split(/\s+/).filter(Boolean);
  return items.map((x,i)=>{const title=(x.title||"").toLowerCase(),text=(title+" "+(x.snippet||"").toLowerCase()),hits=terms.filter(t=>text.includes(t)).length;
@@ -78,11 +79,11 @@ export async function searchRoutes(request,env,path) {
  const key=[...new Uint8Array(cacheKey)].map(x=>x.toString(16).padStart(2,"0")).join("");
  const cached=await env.DB.prepare("SELECT response_json FROM search_cache WHERE cache_key=? AND expires_at>?").bind(key,now()).first();
  if(cached)return json(JSON.parse(cached.response_json));
- const settled=await Promise.allSettled(sources.map(s=>providers[s]?providers[s](q,Math.min(limit,10)):Promise.resolve([])));
+ const settled=await mapLimited(sources,15,s=>providers[s]?providers[s](q,Math.min(limit,10)):Promise.resolve([]));
  const combined=settled.flatMap(x=>x.status==="fulfilled"?x.value:[]).filter(x=>x?.url?.startsWith("http"));
  const unique=[...new Map(combined.map(x=>[x.url,x])).values()],ranked=rank(unique,q),results=ranked.slice((page-1)*limit,page*limit);
  const response={query:q,type,page,limit,total:ranked.length,results,sourcesAttempted:sources.length,sourcesSucceeded:settled.filter(x=>x.status==="fulfilled").length,timestamp:new Date().toISOString()};
- await env.DB.prepare("INSERT OR REPLACE INTO search_cache(cache_key,response_json,expires_at,created_at) VALUES(?,?,?,?)").bind(key,JSON.stringify(response),now()+1800,now()).run();
+ await env.DB.prepare("INSERT OR REPLACE INTO search_cache(cache_key,response_json,expires_at,created_at) VALUES(?,?,?,?)").bind(key,JSON.stringify(response),now()+3600,now()).run();\n await env.DB.prepare("DELETE FROM search_cache WHERE cache_key NOT IN (SELECT cache_key FROM search_cache ORDER BY created_at DESC LIMIT 1000)").run();
  return json(response);
 }
 export const searchSourceCatalog=()=>({categories:GROUPS,sources:all});
