@@ -7,6 +7,7 @@ import { getAdBlockFilters } from "./adblock.js";
 import { checkUrlSafety } from "./security.js";
 import { handleAddons } from "./addons.js";
 import { handleSettings } from "./settings.js";
+import { searchImages, searchVideos } from "./media_search.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
@@ -61,10 +62,12 @@ export default {
       const limit = Number(url.searchParams.get("limit") || 20);
       if (!query) return json({ error: "A search query is required." }, 400);
       if (query.length > 300) return json({ error: "Search query is too long." }, 413);
-      if (!["all","general","programming","academic","books","news","social","education"].includes(type)) return json({ error: "Unsupported search category." }, 400);
+      if (!["all","general","programming","academic","books","news","social","education","images","videos"].includes(type)) return json({ error: "Unsupported search category." }, 400);
       if (!Number.isInteger(limit) || limit < 1 || limit > 50) return json({ error: "limit must be an integer from 1 to 50." }, 400);
-      const results = await search(query, type, limit);
-      return json({ query, type, count: results.length, results });
+      try {
+        const results = type==="images" ? await searchImages(query,limit) : type==="videos" ? await searchVideos(query,limit) : await search(query,type,limit);
+        return json({ query, type, count: results.length, results });
+      } catch { return json({error:"Search providers are temporarily unavailable."},502); }
     }
     if (url.pathname === API_PREFIX + "autocomplete" && request.method === "GET") {
       const query=(url.searchParams.get("q")||"").trim();
