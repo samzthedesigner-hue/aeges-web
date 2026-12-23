@@ -171,7 +171,7 @@ const providers = {
   },
   async mojeek(q,n) {
     const html=await getText("https://www.mojeek.com/search?q="+enc(q));
-    const blocks=html.match(/<li[^>]*class=["'][^"']*result[^"']*["'][^>]*>[\s\S]*?<\/li>/gi)||[];
+    const blocks=html.match(/<li[^>]*>[\s\S]*?<\/li>/gi)||[];
     const results=[];
     for(const block of blocks){
       const a=block.match(/<h2[^>]*>\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
