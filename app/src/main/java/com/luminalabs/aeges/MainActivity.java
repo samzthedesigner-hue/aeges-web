@@ -256,7 +256,7 @@ public final class MainActivity extends Activity {
     }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","Check site safety","News","Add-ons","Settings","Aeges account"};
+        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","Check site safety","News","Crawl topic","Add-ons","Settings","Aeges account"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
@@ -268,8 +268,9 @@ public final class MainActivity extends Activity {
             else if(which==7)captureScreenshot();
             else if(which==8)checkCurrentSiteSafety();
             else if(which==9)showNews();
-            else if(which==10)showAddons();
-            else if(which==11)showSettings();
+            else if(which==10)showTopicCrawlDialog();
+            else if(which==11)showAddons();
+            else if(which==12)showSettings();
             else showAccount();
         }).show();
     }
@@ -370,6 +371,16 @@ public final class MainActivity extends Activity {
     }
     private String[] jsonArrayStrings(org.json.JSONArray array){
         String[] values=new String[array.length()];for(int i=0;i<array.length();i++)values[i]=array.optString(i);return values;
+    }
+    private void showTopicCrawlDialog(){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Enter a topic to crawl");
+        new AlertDialog.Builder(this).setTitle("Crawl a topic").setView(input).setNegativeButton("Cancel",null)
+            .setPositiveButton("Start",(d,w)->{
+                String topic=input.getText().toString().trim();if(topic.isEmpty()){toast("Enter a topic.");return;}
+                try{org.json.JSONObject body=new org.json.JSONObject();body.put("topic",topic);body.put("max_pages",3);
+                    BrowserApi.post(this,"/api/v1/crawl/topic",body,(result,error)->toast(error==null?"Topic crawl indexed "+result.optInt("pages_crawled")+" pages":error));
+                }catch(Exception e){toast("Unable to start topic crawl.");}
+            }).show();
     }
     private void showNews(){
         BrowserApi.getPublic(this,"/api/v1/news?category=all&limit=30",(data,error)->{
