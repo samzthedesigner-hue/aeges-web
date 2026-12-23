@@ -209,7 +209,7 @@ public final class MainActivity extends Activity {
             if(BrowserApi.baseUrl(this).isEmpty()){url="https://duckduckgo.com/?q="+Uri.encode(q);current().view.loadUrl(url);current().url=url;current().loaded=true;return;}
             final String query=q;BrowserApi.search(this,query,(data,error)->{
                 if(error!=null){current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(query));return;}
-                current().view.loadDataWithBaseURL(BrowserApi.baseUrl(this)+"/",searchHtml(data,query),"text/html","UTF-8",null);
+                current().internalPage=true;current().homePage=false;current().url="";current().view.loadDataWithBaseURL("https://aeges.search/",searchHtml(data,query),"text/html","UTF-8",null);
             });return;
         }
         current().view.loadUrl(url);current().url=url;
