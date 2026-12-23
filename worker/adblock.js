@@ -1,7 +1,7 @@
 const SOURCE="https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts";
-export async function getAdBlockFilters(){
+export async function getAdBlockFilters(origin="https://aeges.invalid"){
   const cache=globalThis.caches?.default;
-  const key=new Request("https://aeges-cache.internal/adblock/hosts-v1");
+  const key=new Request(new URL("/__aeges-cache/adblock/hosts-v1",origin));
   if(cache){const hit=await cache.match(key);if(hit)return hit;}
   const response=await fetch(SOURCE,{headers:{"accept":"text/plain"},signal:AbortSignal.timeout(9000)});
   if(!response.ok)throw new Error("Filter source unavailable.");
