@@ -48,7 +48,8 @@ public final class MainActivity extends Activity {
         Button bookmark=button("☆");bookmark.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){try{org.json.JSONObject body=new org.json.JSONObject();body.put("title",t.title);body.put("url",t.url);BrowserApi.post(this,"/api/v1/bookmarks",body,(data,error)->toast(error==null?"Bookmark synced":"Bookmark not synced: "+error));}catch(Exception e){toast("Unable to save bookmark");}}});
         Button crawl=button("Crawl");crawl.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){Intent i=new Intent(this,BrowserService.class).setAction(BrowserService.ACTION_CRAWL).putExtra("url",t.url);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);toast("Crawl started");}});
         Button menu=button("Menu");menu.setOnClickListener(v->showBrowserMenu());
-        actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(crawl);actions.addView(menu);root.addView(actions);
+        Button readLater=button("Read later");readLater.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){try{org.json.JSONObject item=new org.json.JSONObject();item.put("title",t.title);item.put("url",t.url);BrowserApi.post(this,"/api/v1/reading-list",item,(data,error)->toast(error==null?"Saved to reading list":error));}catch(Exception e){toast("Unable to save page");}}});
+        actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(readLater);actions.addView(crawl);actions.addView(menu);root.addView(actions);
         setContentView(root);
     }
     private Button button(String text){Button b=new Button(this);b.setText(text);b.setTextSize(12);b.setAllCaps(false);return b;}
@@ -112,7 +113,7 @@ public final class MainActivity extends Activity {
 
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","Settings","Aeges account"};
+        String[] options={"Bookmarks","History","Downloads","Reading list","News","Settings","Aeges account"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
@@ -147,6 +148,15 @@ public final class MainActivity extends Activity {
             if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\n"+u);urls.add(u);}}
             AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("History").setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setPositiveButton("Close",null);
             b.setNeutralButton("Clear history",(d,w)->BrowserApi.delete(this,"/api/v1/history",(result,err)->toast(err==null?"History cleared":"Unable to clear history: "+err)));b.show();
+        });
+    }
+    private void showNews(){
+        BrowserApi.getPublic(this,"/api/v1/news?category=all&limit=30",(data,error)->{
+            if(error!=null){toast(error);return;}
+            org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>(),snippets=new ArrayList<>();
+            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){labels.add(row.optString("title")+" · "+row.optString("source"));urls.add(row.optString("url"));snippets.add(row.optString("snippet"));}}
+            if(labels.isEmpty()){toast("No news feeds responded. Try again later.");return;}
+            new AlertDialog.Builder(this).setTitle("Aeges News").setItems(labels.toArray(new String[0]),(d,w)->new AlertDialog.Builder(this).setTitle(labels.get(w)).setMessage(snippets.get(w)).setPositiveButton("Open",(x,y)->navigate(urls.get(w))).setNegativeButton("Close",null).show()).setNegativeButton("Close",null).show();
         });
     }
     private void showSettings(){
