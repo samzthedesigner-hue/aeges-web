@@ -14,7 +14,7 @@ The Cloudflare Worker serves the browser's static application and its same-origi
 
 ## Deploy to Cloudflare
 
-Deployment is enabled directly in `.github/workflows/check.yml` with `CLOUDFLARE_DEPLOY_ENABLED: 'true'`. It runs automatically on pushes to `main` after checks pass, and can also be started manually. Pull requests run checks but do not deploy.
+Deployment is enabled directly in `.github/workflows/check.yml` with the code-level `CLOUDFLARE_DEPLOY_ENABLED = true` switch. It runs automatically on pushes to `main` after checks pass, and can also be started manually. Pull requests run checks but do not deploy.
 
 In GitHub repository Settings → Secrets and variables → Actions, add these two repository secrets:
 
