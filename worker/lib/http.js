@@ -26,7 +26,13 @@ export const safeUrl = value => {
     return u;
   } catch { return null; }
 };
-export const safeFetchUrl = value => { const u=safeUrl(value); if(!u)return null; const host=u.hostname.replace(/^\\[|\\]$/g,""); if(/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)||host.includes(":"))return null; return u; };\nexport async function rateLimit(db,key,limit=120,window=60) {
+export const safeFetchUrl = value => {
+  const u=safeUrl(value); if(!u) return null;
+  const host=u.hostname.replace(/^\[|\]$/g,"");
+  if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) return null;
+  return u;
+};
+export async function rateLimit(db,key,limit=120,window=60) {
   const t=now(), start=t-(t%window);
   await db.prepare("INSERT INTO request_limits(bucket_key,window_start,request_count) VALUES(?,?,1) ON CONFLICT(bucket_key) DO UPDATE SET request_count=CASE WHEN window_start=excluded.window_start THEN request_count+1 ELSE 1 END, window_start=excluded.window_start").bind(key,start).run();
   const row=await db.prepare("SELECT request_count FROM request_limits WHERE bucket_key=?").bind(key).first();
