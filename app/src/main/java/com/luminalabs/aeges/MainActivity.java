@@ -129,7 +129,7 @@ public final class MainActivity extends Activity {
         });
         t.view.setDownloadListener((url,ua,disposition,mime,length)->{
             if((mime!=null&&(mime.startsWith("video/")||mime.startsWith("audio/")))&&!getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_video_downloads",true)){toast("Video and audio downloads are disabled in Add-ons.");return;}
-            requestDownloadSafety(url,ua,disposition,mime);
+            requestDownloadSafety(url,ua,disposition,mime,t.url);
         });
         tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));address.setText("");refreshTabs();if(!restoringTabs)showHomePage(t);
     }
@@ -293,12 +293,12 @@ public final class MainActivity extends Activity {
             pendingGeoCallback.invoke(pendingGeoOrigin,granted,false);pendingGeoCallback=null;pendingGeoOrigin=null;
         }
     }
-    private void requestDownloadSafety(String url,String userAgent,String disposition,String mime){
-        if(BrowserApi.baseUrl(this).isEmpty()){beginDownload(url,userAgent,disposition,mime);return;}
+    private void requestDownloadSafety(String url,String userAgent,String disposition,String mime,String referer){
+        if(BrowserApi.baseUrl(this).isEmpty()){beginDownload(url,userAgent,disposition,mime,referer);return;}
         try{
             org.json.JSONObject body=new org.json.JSONObject();body.put("url",url);
             BrowserApi.postPublic(this,"/api/v1/security/check-url",body,(result,error)->{
-                if(error!=null||result.isNull("safe")){
+                if(error!=null||result==null||result.isNull("safe")){
                     new AlertDialog.Builder(this).setTitle("Download safety unknown").setMessage("Aeges could not verify this download URL. Continue anyway?")
                         .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->beginDownload(url,userAgent,disposition,mime)).show();return;
                 }
@@ -310,12 +310,12 @@ public final class MainActivity extends Activity {
             });
         }catch(Exception e){toast("Unable to check download URL.");}
     }
-    private void beginDownload(String url,String userAgent,String disposition,String mime){
+    private void beginDownload(String url,String userAgent,String disposition,String mime,String referer){
         try{
             android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(Uri.parse(url));
             String cookie=CookieManager.getInstance().getCookie(url);if(cookie!=null)req.addRequestHeader("Cookie",cookie);
             if(userAgent!=null&&!userAgent.isEmpty())req.addRequestHeader("User-Agent",userAgent);
-            String referer=current()==null?"":current().url;if(referer!=null&&!referer.isEmpty())req.addRequestHeader("Referer",referer);
+            if(referer!=null&&!referer.isEmpty())req.addRequestHeader("Referer",referer);
             req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             req.setTitle(URLUtil.guessFileName(url,disposition,mime));req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);
             long downloadId=((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
