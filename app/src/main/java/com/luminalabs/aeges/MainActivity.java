@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
     private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
     private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab; }
     @Override public void onCreate(Bundle b) {
-        super.onCreate(b); db=new BrowserDb(this); buildUi(); newTab(false); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
+        super.onCreate(b); db=new BrowserDb(this); AdBlocker.loadCache(this); buildUi(); newTab(false); if(!BrowserApi.baseUrl(this).isEmpty())AdBlocker.update(this,(count,error)->{}); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7);
     }
@@ -218,19 +218,19 @@ public final class MainActivity extends Activity {
         });
     }
     private void showSettings(){
-        String[] opts={"Use desktop site","Clear browsing history","Clear browser cache","Cloudflare backend URL"};
+        String[] opts={"Use desktop site","Clear browsing history","Clear browser cache","Cloudflare backend URL","Update ad-block filters"};
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
             if(w==0){boolean desktop=getPreferences(0).getBoolean("desktop",false);desktop=!desktop;getPreferences(0).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
             else if(w==1){BrowserApi.delete(this,"/api/v1/history",(data,error)->toast(error==null?"History cleared":error));}
             else if(w==2){for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
-            else showBackendUrlDialog();
+            else if(w==3)showBackendUrlDialog();\n            else AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
         }).show();
     }
 
     private void showBackendUrlDialog(){
         EditText input=new EditText(this);input.setSingleLine(true);input.setHint("https://your-worker.workers.dev");input.setText(BrowserApi.baseUrl(this));
         new AlertDialog.Builder(this).setTitle("Aeges Cloudflare backend").setMessage("Enter the HTTPS URL of your deployed Aeges Worker.").setView(input)
-            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String value=input.getText().toString().trim();if(!value.isEmpty()&&!value.matches("(?i)^https://[^/]+/?$")){toast("Enter a valid HTTPS Worker origin.");return;}BrowserApi.setBaseUrl(this,value);if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});toast("Backend URL saved.");}).show();
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String value=input.getText().toString().trim();if(!value.isEmpty()&&!value.matches("(?i)^https://[^/]+/?$")){toast("Enter a valid HTTPS Worker origin.");return;}BrowserApi.setBaseUrl(this,value);if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});AdBlocker.update(this,(count,error)->{});toast("Backend URL saved.");}).show();
     }
     private void showAccount(){
         if(BrowserApi.isSignedIn(this)){
