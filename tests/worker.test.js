@@ -159,3 +159,9 @@ test("add-on catalogue requires an authenticated account", async () => {
   const response=await worker.fetch(new Request("https://browser.example/api/v1/addons"),{...env,DB:db});
   assert.equal(response.status,401);
 });
+
+test("account settings require an authenticated session", async () => {
+  const db={prepare:()=>({bind:()=>({first:async()=>null})})};
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/settings"),{...env,DB:db});
+  assert.equal(response.status,401);
+});
