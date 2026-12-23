@@ -21,9 +21,10 @@ public final class MainActivity extends Activity {
     private final ArrayList<Tab> tabs=new ArrayList<>();
     private int active=0;
     private BrowserDb db;
+    private AegesApiClient api;
     private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab; }
     @Override public void onCreate(Bundle b) {
-        super.onCreate(b); db=new BrowserDb(this); buildUi(); newTab(false);
+        super.onCreate(b); db=new BrowserDb(this); api=new AegesApiClient(this); buildUi(); newTab(false);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7);
     }
@@ -45,8 +46,8 @@ public final class MainActivity extends Activity {
         LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER); actions.setPadding(4,4,4,4);
         Button add=button("+ Tab");add.setOnClickListener(v->newTab(false));
         Button privateBtn=button("Private");privateBtn.setOnClickListener(v->{Intent p=new Intent(this,PrivateBrowserActivity.class);startActivity(p);});
-        Button bookmark=button("☆");bookmark.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){db.bookmark(t.title,t.url);toast("Bookmarked");}});
-        Button crawl=button("Crawl");crawl.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){Intent i=new Intent(this,BrowserService.class).setAction(BrowserService.ACTION_CRAWL).putExtra("url",t.url);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);toast("Crawl started");}});
+        Button bookmark=button("☆");bookmark.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){db.bookmark(t.title,t.url);try{org.json.JSONObject item=new org.json.JSONObject().put("title",t.title).put("url",t.url);api.request("POST","/api/v1/bookmarks",item,(data,error)->toast(error==null?"Bookmark synced":"Saved locally; cloud sync unavailable"));api.pushEvent("bookmark",item);}catch(Exception ignored){toast("Bookmarked locally");}}});
+        Button crawl=button("Crawl");crawl.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){if(!api.isSignedIn()){showAccountDialog();return;}api.crawl(t.url,(data,error)->toast(error==null?"Cloud crawl queued":"Crawl failed: "+error));}});
         Button menu=button("Menu");menu.setOnClickListener(v->showBrowserMenu());
         actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(crawl);actions.addView(menu);root.addView(actions);
         setContentView(root);
@@ -65,7 +66,7 @@ public final class MainActivity extends Activity {
                 return super.shouldInterceptRequest(v,r);
             }
             @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.url=url;if(active==tabs.indexOf(t))address.setText(url);}
-            @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab)db.visit(t.title,url);if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
+            @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab){db.visit(t.title,url);try{api.pushEvent("history",new org.json.JSONObject().put("title",t.title).put("url",url));}catch(Exception ignored){}}if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
         });
         t.view.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest request){request.deny();}
@@ -87,21 +88,56 @@ public final class MainActivity extends Activity {
     }
     private void navigate(String raw){
         String q=raw.trim();if(q.isEmpty())return;
-        String url;
-        if(q.matches("(?i)^https?://.*"))url=q;
-        else if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$"))url="https://"+q;
-        else url="https://duckduckgo.com/?q="+Uri.encode(q);
-        current().view.loadUrl(url);current().url=url;
+        if(q.matches("(?i)^https?://.*")){current().view.loadUrl(q);current().url=q;return;}
+        if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$")){String u="https://"+q;current().view.loadUrl(u);current().url=u;return;}
+        if(api.isConfigured()){api.search(q,(data,error)->{if(error==null&&data!=null)showSearchResults(data);else current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(q));});}
+        else current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(q));
     }
 
+    private void showSearchPrompt(){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Search the web");input.setTextColor(0xff111111);
+        new AlertDialog.Builder(this).setTitle("AEGIS Meta-search").setView(input).setPositiveButton("Search",(d,w)->navigate(input.getText().toString())).setNegativeButton("Cancel",null).show();
+    }
+    private String esc(String value){return value==null?"":value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");}
+    private void showSearchResults(org.json.JSONObject data){
+        org.json.JSONArray rows=data.optJSONArray("results");StringBuilder h=new StringBuilder("<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px sans-serif;background:#10131b;color:#e8edf5;padding:16px}a{color:#8ab4ff;font-size:18px}article{padding:14px 0;border-bottom:1px solid #303747}.muted{color:#9ba8bb;font-size:12px}</style><h2>Search results</h2><p class='muted'>");
+        h.append(esc(data.optString("query"))).append(" · ").append(data.optInt("total")).append(" results</p>");
+        if(rows!=null)for(int i=0;i<rows.length();i++){org.json.JSONObject x=rows.optJSONObject(i);if(x==null)continue;h.append("<article><a href='").append(esc(x.optString("url"))).append("'>").append(esc(x.optString("title"))).append("</a><p>").append(esc(x.optString("snippet"))).append("</p><div class='muted'>").append(esc(x.optString("source"))).append("</div></article>");}
+        current().view.loadDataWithBaseURL("https://aeges.app/",h.toString(),"text/html","UTF-8",null);current().title="Search results";current().url="aeges://search";address.setText("Search results");refreshTabs();
+    }
+    private void showNews(){
+        if(!api.isConfigured()){toast("Set the Cloudflare backend URL first");return;}
+        api.news((data,error)->{if(error!=null||data==null){toast("News unavailable: "+error);return;}org.json.JSONArray rows=data.optJSONArray("news");StringBuilder h=new StringBuilder("<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px sans-serif;background:#10131b;color:#e8edf5;padding:16px}a{color:#8ab4ff;font-size:18px}article{padding:14px 0;border-bottom:1px solid #303747}.muted{color:#9ba8bb;font-size:12px}</style><h2>Aeges News</h2>");if(rows!=null)for(int i=0;i<rows.length();i++){org.json.JSONObject x=rows.optJSONObject(i);if(x==null)continue;h.append("<article><a href='").append(esc(x.optString("url"))).append("'>").append(esc(x.optString("title"))).append("</a><p>").append(esc(x.optString("snippet"))).append("</p><div class='muted'>").append(esc(x.optString("category"))).append(" · ").append(esc(x.optString("source"))).append("</div></article>");}current().view.loadDataWithBaseURL("https://aeges.app/",h.toString(),"text/html","UTF-8",null);current().title="Aeges News";current().url="aeges://news";address.setText("Aeges News");refreshTabs();});
+    }
+    private void showCloudRows(String path,String key){
+        api.request("GET",path,null,(data,error)->{if(error!=null||data==null){toast("Cloud data unavailable: "+error);return;}org.json.JSONArray rows=data.optJSONArray(key);if(rows==null){toast("No cloud records");return;}ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();for(int i=0;i<rows.length();i++){org.json.JSONObject x=rows.optJSONObject(i);if(x==null)continue;String u=x.optString("url");urls.add(u);labels.add((x.optString("title").isEmpty()?u:x.optString("title"))+"\n"+u);}if(labels.isEmpty()){toast("Nothing saved yet");return;}new AlertDialog.Builder(this).setTitle(key).setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setNegativeButton("Close",null).show();});
+    }
+    private void showBackendSettings(){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setText(api.getBackendUrl());input.setHint("https://your-worker.workers.dev");input.setTextColor(0xff111111);
+        new AlertDialog.Builder(this).setTitle("Cloudflare backend URL").setMessage("Enter the HTTPS URL of the Aeges Worker.").setView(input).setPositiveButton("Save",(d,w)->{try{api.setBackendUrl(input.getText().toString());api.request("GET","/api/v1/health",null,(data,error)->toast(error==null?"Cloudflare backend connected":"Backend check failed: "+error));}catch(Exception e){toast(e.getMessage());}}).setNegativeButton("Cancel",null).show();
+    }
+    private void showAccountDialog(){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),dp(8));
+        EditText email=new EditText(this);email.setSingleLine(true);email.setHint("Email address");email.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Password (minimum 10 characters)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        form.addView(email);form.addView(password);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(api.isSignedIn()?"Aeges account":"Sign in or create account").setView(form)
+          .setPositiveButton("Sign in",null).setNegativeButton("Register",null).setNeutralButton(api.isSignedIn()?"Sign out":"Cancel",null).create();
+        dialog.setOnShowListener(v->{dialog.getButton(-1).setOnClickListener(x->{api.login(email.getText().toString(),password.getText().toString(),(data,error)->{if(error==null){toast("Signed in to Aeges");dialog.dismiss();}else toast("Sign-in failed: "+error);});});dialog.getButton(-2).setOnClickListener(x->{api.register(email.getText().toString(),password.getText().toString(),(data,error)->toast(error==null?"Account created. Email verification is pending.":"Registration failed: "+error));});dialog.getButton(-3).setOnClickListener(x->{if(api.isSignedIn())api.logout((data,error)->toast("Signed out"));dialog.dismiss();});});
+        dialog.show();
+    }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","Settings"};
+        String[] options={"Search AEGIS","News feed","Account","Cloudflare backend","Bookmarks","History","Downloads","Reading list","Settings"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
-            if(which==0)showSavedRows("bookmarks","title","url");
-            else if(which==1)showHistory();
-            else if(which==2)showSavedRows("downloads","title","url");
-            else if(which==3)showSavedRows("reading_list","title","url");
+            if(which==0)showSearchPrompt();
+            else if(which==1)showNews();
+            else if(which==2)showAccountDialog();
+            else if(which==3)showBackendSettings();
+            else if(which==4){if(api.isSignedIn())showCloudRows("/api/v1/bookmarks","bookmarks");else showSavedRows("bookmarks","title","url");}
+            else if(which==5){if(api.isSignedIn())showCloudRows("/api/v1/history?limit=100","history");else showHistory();}
+            else if(which==6)showSavedRows("downloads","title","url");
+            else if(which==7){if(api.isSignedIn())showCloudRows("/api/v1/reading-list","items");else showSavedRows("reading_list","title","url");}
             else showSettings();
         }).show();
     }
@@ -130,5 +166,5 @@ public final class MainActivity extends Activity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1){viewport.removeView(t.view);tabs.remove(active);active=Math.max(0,active-1);viewport.addView(current().view);refreshTabs();}else super.onBackPressed();}
-    @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
+    @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();api.close();super.onDestroy();}
 }
