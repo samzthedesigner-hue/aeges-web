@@ -87,7 +87,17 @@ public final class MainActivity extends Activity {
         WebSettings s=t.view.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setUserAgentString(s.getUserAgentString()+" AegesBrowser/0.1");
         if(priv){s.setCacheMode(WebSettings.LOAD_NO_CACHE);t.view.clearCache(true);}
         t.view.setWebViewClient(new WebViewClient(){
-            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return false;}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                Uri uri=r.getUrl();String scheme=uri.getScheme()==null?"":uri.getScheme().toLowerCase(Locale.ROOT);
+                if(scheme.equals("http")||scheme.equals("https"))return false;
+                try{
+                    Intent external;
+                    if(scheme.equals("intent"))external=Intent.parseUri(uri.toString(),Intent.URI_INTENT_SCHEME);
+                    else external=new Intent(Intent.ACTION_VIEW,uri);
+                    startActivity(external);
+                }catch(Exception ignored){}
+                return true;
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 if(AdBlocker.shouldBlock(r.getUrl().toString()))return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));
                 return super.shouldInterceptRequest(v,r);
