@@ -262,3 +262,10 @@ test("ported AEGIS general search adapters parse DuckDuckGo and Mojeek results",
     assert.ok(body.results.some(x=>x.source==="mojeek"));
   }finally{globalThis.fetch=originalFetch;}
 });
+
+test("password changes require an authenticated account session", async () => {
+  const now=Math.floor(Date.now()/1000);
+  const db={prepare:()=>({bind:()=>({first:async()=>({request_count:1,window_started_at:now}),run:async()=>({})})})};
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/auth/change-password",{method:"POST",headers:{"content-type":"application/json","CF-Connecting-IP":"203.0.113.12"},body:JSON.stringify({old_password:"old-password",new_password:"new-password-123"})}),{...env,DB:db});
+  assert.equal(response.status,401);
+});
