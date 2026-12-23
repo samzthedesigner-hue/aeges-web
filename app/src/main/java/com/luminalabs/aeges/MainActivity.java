@@ -21,6 +21,10 @@ public final class MainActivity extends Activity {
     private final ArrayList<Tab> tabs=new ArrayList<>();
     private int active=0;
     private BrowserDb db;
+    private PermissionRequest pendingWebPermission;
+    private GeolocationPermissions.Callback pendingGeoCallback;
+    private String pendingGeoOrigin;
+    private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
     private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab; }
     @Override public void onCreate(Bundle b) {
         super.onCreate(b); db=new BrowserDb(this); buildUi(); newTab(false); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
@@ -68,7 +72,8 @@ public final class MainActivity extends Activity {
             @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
         });
         t.view.setWebChromeClient(new WebChromeClient(){
-            @Override public void onPermissionRequest(PermissionRequest request){request.deny();}
+            @Override public void onPermissionRequest(PermissionRequest request){runOnUiThread(()->askWebPermission(request));}
+            @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){runOnUiThread(()->askLocationPermission(origin,callback));}
             @Override public boolean onCreateWindow(WebView view,boolean dialog,boolean gesture,android.os.Message resultMsg){return false;}
         });
         t.view.setDownloadListener((url,ua,disposition,mime,length)->{
@@ -110,6 +115,46 @@ public final class MainActivity extends Activity {
         return html.append("</body></html>").toString();
     }
 
+    private void askWebPermission(PermissionRequest request){
+        ArrayList<String> needed=new ArrayList<>();
+        for(String resource:request.getResources()){
+            if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource))needed.add(Manifest.permission.CAMERA);
+            else if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource))needed.add(Manifest.permission.RECORD_AUDIO);
+            else {request.deny();return;}
+        }
+        String origin=request.getOrigin().toString();
+        new AlertDialog.Builder(this).setTitle("Website permission")
+            .setMessage(origin+" wants to use "+(needed.size()>1?"your camera and microphone":needed.contains(Manifest.permission.CAMERA)?"your camera":"your microphone")+".")
+            .setNegativeButton("Block",(d,w)->request.deny())
+            .setPositiveButton("Allow",(d,w)->{
+                ArrayList<String> missing=new ArrayList<>();
+                for(String permission:needed)if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED)missing.add(permission);
+                if(missing.isEmpty()){request.grant(request.getResources());return;}
+                pendingWebPermission=request;requestPermissions(missing.toArray(new String[0]),WEB_PERMISSION_REQUEST);
+            }).show();
+    }
+    private void askLocationPermission(String origin,GeolocationPermissions.Callback callback){
+        new AlertDialog.Builder(this).setTitle("Location permission")
+            .setMessage(origin+" wants to access this device location.")
+            .setNegativeButton("Block",(d,w)->callback.invoke(origin,false,false))
+            .setPositiveButton("Allow",(d,w)->{
+                if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){callback.invoke(origin,true,false);return;}
+                pendingGeoOrigin=origin;pendingGeoCallback=callback;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},GEO_PERMISSION_REQUEST);
+            }).show();
+    }
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==WEB_PERMISSION_REQUEST&&pendingWebPermission!=null){
+            boolean granted=grantResults.length>0;
+            for(int result:grantResults)granted&=result==PackageManager.PERMISSION_GRANTED;
+            try{if(granted)pendingWebPermission.grant(pendingWebPermission.getResources());else pendingWebPermission.deny();}catch(Exception ignored){}
+            pendingWebPermission=null;
+        }else if(requestCode==GEO_PERMISSION_REQUEST&&pendingGeoCallback!=null){
+            boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;
+            pendingGeoCallback.invoke(pendingGeoOrigin,granted,false);pendingGeoCallback=null;pendingGeoOrigin=null;
+        }
+    }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
         String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","News","Settings","Aeges account"};
