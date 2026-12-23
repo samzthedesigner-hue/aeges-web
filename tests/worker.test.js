@@ -165,3 +165,23 @@ test("account settings require an authenticated session", async () => {
   const response=await worker.fetch(new Request("https://browser.example/api/v1/settings"),{...env,DB:db});
   assert.equal(response.status,401);
 });
+
+test("image and video search endpoints normalize media results", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async(input)=>{
+    const url=new URL(String(input));
+    if(url.hostname==="commons.wikimedia.org")return Response.json({query:{pages:{"1":{title:"File:Sample image.jpg",imageinfo:[{thumburl:"https://upload.wikimedia.org/sample.jpg",descriptionurl:"https://commons.wikimedia.org/wiki/File:Sample_image.jpg",extmetadata:{ImageDescription:{value:"A sample image"}}}]}}}});
+    if(url.hostname==="api.dailymotion.com")return Response.json({list:[{id:"v1",title:"Sample video",description:"A sample clip",url:"https://www.dailymotion.com/video/v1",thumbnail_url:"https://example.org/thumb.jpg",duration:60}]});
+    return new Response("unexpected",{status:502});
+  };
+  try{
+    const images=await worker.fetch(new Request("https://browser.example/api/v1/search?q=sample&type=images"),env);
+    const imageBody=await images.json();
+    assert.equal(imageBody.count,1);
+    assert.equal(imageBody.results[0].source,"wikimedia_commons");
+    const videos=await worker.fetch(new Request("https://browser.example/api/v1/search?q=sample&type=videos"),env);
+    const videoBody=await videos.json();
+    assert.equal(videoBody.count,1);
+    assert.equal(videoBody.results[0].source,"dailymotion");
+  }finally{globalThis.fetch=originalFetch;}
+});
