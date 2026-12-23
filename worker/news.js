@@ -67,8 +67,8 @@ export async function getNews(category="all",limit=20,origin="https://aeges.inva
   if(cache)await cache.put(cacheKey,new Response(JSON.stringify(ordered),{headers:{"content-type":"application/json","cache-control":"public, max-age=900"}}));
   return ordered.slice(0,limit);
 }
-export async function getTrending(){
-  const items=await getNews("all",80),counts=new Map();
+export async function getTrending(origin="https://aeges.invalid"){
+  const items=await getNews("all",80,origin),counts=new Map();
   const stop=new Set(["about","after","again","could","their","there","these","those","where","which","while","would","today","from","with","into","over","more","than","this","that","have","will","your","what","when","been","were","says","said","news"]);
   for(const item of items)for(const word of item.title.toLowerCase().match(/[a-z][a-z0-9-]{3,}/g)||[])if(!stop.has(word))counts.set(word,(counts.get(word)||0)+1);
   return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,20).map(([topic,count])=>({topic,count}));
