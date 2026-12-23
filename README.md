@@ -6,19 +6,45 @@ AI assistant functionality is excluded.
 
 ## System boundaries
 
-- **Android browser:** rendering, navigation, tab UI, downloads initiated by the browser engine, private profile, permissions, local HTTP cache, and device-only transient state.
-- **Cloudflare Workers:** Aeges backend APIs, authentication, search aggregation, crawl coordination, security checks, add-on catalogue services, news aggregation and account/device services.
-- **Cloudflare D1:** authoritative central database for accounts, sessions, synced bookmarks/history/reading lists, device records, crawl metadata, preferences and service state.
-- **Cloudflare R2:** durable objects such as user-export files and supported server-side download artifacts where applicable.
-- **Android local persistence:** cache/offline data and temporary state only. It is not the authoritative cross-device browser database. Sensitive credentials must use Android Keystore encryption locally; never upload plaintext passwords.
+- **Android browser:** direct website rendering and navigation, tabs and session restore, private profile, site permission prompts, downloads, file uploads, reader mode, dark mode, screenshots, and local browser-engine cache.
+- **Cloudflare Workers:** account APIs, metasearch and autocomplete, bounded crawl execution, URL threat-feed checks, news aggregation, filter-list delivery, add-on catalogue and device management.
+- **Cloudflare D1:** intended authoritative database for accounts, sessions, synced bookmarks/history/reading lists, devices, crawl metadata, add-on settings and authentication rate-limit state.
+- **Android local persistence:** limited to device-specific state and caches, including the encrypted session token, tab restore state, download records, browser-engine data and a cached ad-block domain list. It is not the authoritative cross-device browser database.
+- **Cloudflare R2:** not currently used; reserved for a future need for durable user-export or server-side download objects.
 
-## AEGIS feature adaptation
+## Implemented backend capabilities
 
-The AEGIS Knowledge Engine is the source for the backend capabilities being adapted: multi-source metasearch and ranking, autocomplete and search categories, crawling/content extraction, download coordination, news feeds, add-on catalogue and permission metadata, privacy controls, safe-browsing checks, TTL caching, and device/relay coordination. Render-specific self-pinging/sleep logic and Google OAuth are not carried over. Aeges uses its own email/password identity system.
+- Multi-source search adapters across general web, programming, academic papers, books, news and social sources, with relevance ranking and duplicate URL removal.
+- Search autocomplete from Wikipedia and DuckDuckGo suggestion endpoints.
+- RSS news aggregation across general, technology, science, programming and academic feeds, with edge caching and trending-topic extraction.
+- Bounded same-origin crawling, robots.txt checks, content extraction and D1 indexing.
+- URL checks against OpenPhish and Phishing.Database community feeds. A clean result means only that no match was found in the feeds that responded; it is not a guarantee of safety.
+- Cached domain filter delivery based on the StevenBlack hosts list.
+- Email/password account creation and login, hashed passwords, hashed bearer-session storage, logout and D1-backed rate limiting.
+- Account-owned bookmarks, history, reading-list records, device registration/removal and built-in add-on settings.
 
-## Development
+## Android browser capabilities
 
-- Web/backend checks: `npm install && npm run check`
-- Android debug build: `gradle --no-daemon :app:assembleDebug`
+- Chromium WebView rendering with multi-tab navigation and local tab-session restoration.
+- Private browsing in a separate WebView data-directory process.
+- Cloudflare-backed bookmarks, history, reading list and account/device operations.
+- Browser downloads through Android DownloadManager, including site cookies and user-agent headers.
+- Website camera, microphone and location permission prompts; website file uploads through Android's document picker.
+- Built-in ad/tracker blocking, reader mode, dark mode and page screenshots.
+- Search category selection, autocomplete, news feed and URL safety check UI.
 
-Cloudflare deployment and APK publication remain disabled until feature implementation, migrations, security checks and device testing pass.
+## Current limitations and prerequisites
+
+- The Worker currently has no D1 database binding in wrangler.jsonc. Authenticated sync, account, add-on and crawl APIs deliberately fail closed until a real D1 database is created, its actual ID is bound as DB, and migrations 0001 through 0004 are applied.
+- Email verification and password-reset delivery are not implemented. No email provider has been configured, so the current email/password account flow does not claim to verify mailbox ownership or provide recovery.
+- Add-ons currently mean the built-in Aeges features above. Arbitrary third-party browser extensions and an external add-on repository are not implemented; Android WebView does not provide the same extension runtime as desktop Chromium.
+- Search and threat-feed providers are external services. Availability, rate limits and their terms can vary; each provider is isolated so one failure does not invalidate every search.
+- Downloads use Android DownloadManager; a custom resumable download engine is not implemented.
+- CI builds are not a substitute for testing on physical Android devices. Device-level verification remains outstanding.
+
+## Development and verification
+
+- Web/backend checks: npm install && npm run check
+- Android debug build: gradle --no-daemon :app:assembleDebug
+
+Cloudflare deployment and APK publication remain disabled. No backend deployment or physical-device test has been performed as part of this implementation work.
