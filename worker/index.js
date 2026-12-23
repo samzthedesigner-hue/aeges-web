@@ -3,6 +3,7 @@ import { search, autocomplete } from "./search.js";
 import { handleData } from "./data.js";
 import { getNews, getTrending } from "./news.js";
 import { handleCrawl } from "./crawl.js";
+import { getAdBlockFilters } from "./adblock.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
@@ -37,7 +38,7 @@ export default {
       const items=await getNews(category,limit);
       return json({category,count:items.length,items});
     }
-    if (url.pathname === API_PREFIX + "news/trending" && request.method === "GET") {
+    if (url.pathname === API_PREFIX + "adblock/filters" && request.method === "GET") {\n      try { return await getAdBlockFilters(); } catch { return json({error:"Filter lists are temporarily unavailable."},502); }\n    }\n    if (url.pathname === API_PREFIX + "news/trending" && request.method === "GET") {
       return json({topics:await getTrending()});
     }
     if (url.pathname === API_PREFIX + "search" && request.method === "GET") {
