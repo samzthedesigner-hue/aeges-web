@@ -14,12 +14,12 @@ AI assistant functionality is excluded.
 
 ## Implemented backend capabilities
 
-- Multi-source search adapters across general web, programming, academic papers, books, news and social sources, with relevance ranking and duplicate URL removal.
+- Multi-source search adapters across general web, programming, academic papers, books, news and social sources, plus dedicated image and video search, with relevance ranking and duplicate URL removal.
 - Search autocomplete from Wikipedia and DuckDuckGo suggestion endpoints.
 - RSS news aggregation across general, technology, science, programming and academic feeds, with edge caching and trending-topic extraction.
-- Bounded same-origin crawling, robots.txt checks, content extraction and D1 indexing.
+- Bounded same-origin URL crawling and topic crawling, robots.txt checks, content extraction and D1 indexing.
 - URL checks against OpenPhish and Phishing.Database community feeds. A clean result means only that no match was found in the feeds that responded; it is not a guarantee of safety.
-- Cached domain filter delivery based on the StevenBlack hosts list.
+- Cached domain filter delivery based on the StevenBlack hosts list, with cache statistics and targeted cache clearing for Aeges-managed entries.
 - Email/password account creation and login, hashed passwords, hashed bearer-session storage, logout and D1-backed rate limiting.
 - Account-owned bookmarks, history, reading-list records, device registration/removal and built-in add-on settings.
 
@@ -31,7 +31,7 @@ AI assistant functionality is excluded.
 - Browser downloads through Android DownloadManager, including site cookies and user-agent headers.
 - Website camera, microphone and location permission prompts; website file uploads through Android's document picker.
 - Built-in ad/tracker blocking, reader mode, dark mode and page screenshots.
-- Search category selection, autocomplete, news feed and URL safety check UI.
+- Search category selection (including images and videos), autocomplete, news feed, URL safety checks, cache controls and built-in add-on management.
 
 ## Current limitations and prerequisites
 
