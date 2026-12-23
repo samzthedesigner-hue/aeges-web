@@ -298,23 +298,40 @@ public final class MainActivity extends Activity {
     }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","Check site safety","News","Crawl topic","Add-ons","Settings","Aeges account"};
+        String[] options={"Bookmarks","History","Search history","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","Check site safety","News","Crawl topic","Add-ons","Settings","Aeges account"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
-            else if(which==2)showDownloads();
-            else if(which==3)showSavedRows("reading_list","title","url");
-            else if(which==4)saveCurrentToReadingList();
-            else if(which==5)toggleReaderMode();
-            else if(which==6)toggleDarkMode();
-            else if(which==7)captureScreenshot();
-            else if(which==8)checkCurrentSiteSafety();
-            else if(which==9)showNews();
-            else if(which==10)showTopicCrawlDialog();
-            else if(which==11)showAddons();
-            else if(which==12)showSettings();
+            else if(which==2)showSearchHistory();
+            else if(which==3)showDownloads();
+            else if(which==4)showSavedRows("reading_list","title","url");
+            else if(which==5)saveCurrentToReadingList();
+            else if(which==6)toggleReaderMode();
+            else if(which==7)toggleDarkMode();
+            else if(which==8)captureScreenshot();
+            else if(which==9)checkCurrentSiteSafety();
+            else if(which==10)showNews();
+            else if(which==11)showTopicCrawlDialog();
+            else if(which==12)showAddons();
+            else if(which==13)showSettings();
             else showAccount();
         }).show();
+    }
+    private void showSearchHistory(){
+        BrowserApi.get(this,"/api/v1/search/history",(data,error)->{
+            if(error!=null){toast(error);return;}
+            org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),queries=new ArrayList<>(),ids=new ArrayList<>();
+            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String query=row.optString("query");labels.add(query+" · "+row.optString("category"));queries.add(query);ids.add(row.optString("id"));}}
+            if(labels.isEmpty()){new AlertDialog.Builder(this).setTitle("Search history").setMessage("No saved searches.").setPositiveButton("OK",null).show();return;}
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Search history").setItems(labels.toArray(new String[0]),(d,w)->navigate(queries.get(w))).setNegativeButton("Close",null).create();
+            dialog.setOnShowListener(shown->dialog.getListView().setOnItemLongClickListener((parent,view,position,itemId)->{
+                new AlertDialog.Builder(this).setMessage("Remove this search?").setNegativeButton("Cancel",null)
+                    .setPositiveButton("Remove",(confirm,which)->BrowserApi.delete(this,"/api/v1/search/history/"+ids.get(position),(result,err)->{
+                        if(err!=null)toast(err);else{dialog.dismiss();showSearchHistory();}
+                    })).show();return true;
+            }));
+            dialog.show();
+        });
     }
     private void showDownloads(){
         Cursor cursor=null;ArrayList<String> labels=new ArrayList<>();ArrayList<Long> localIds=new ArrayList<>(),downloadIds=new ArrayList<>();ArrayList<Boolean> complete=new ArrayList<>();
