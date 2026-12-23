@@ -1,10 +1,10 @@
 # Browser
 
-A browser application prototype with a Cloudflare Workers backend. AI functionality is intentionally excluded.
+A full-stack browser project with a Cloudflare-hosted application/server layer. AI features are excluded; the browser itself remains in scope.
 
-## Cloudflare backend
+## Cloudflare server
 
-The Cloudflare Worker serves the app's static files and provides a small same-origin API:
+The Cloudflare Worker serves the browser's static application and its same-origin API. The API currently includes:
 
 - `GET /api/v1/health` — backend health/version check.
 - `GET /api/v1/search?q=...` — validates a search query and redirects to DuckDuckGo.
@@ -12,44 +12,38 @@ The Cloudflare Worker serves the app's static files and provides a small same-or
 - Cross-origin API requests are rejected when an Origin header is present.
 - API responses use no-store caching and defensive response headers.
 
-The Worker deliberately does **not** proxy arbitrary websites. An unrestricted proxy would create serious SSRF, abuse, privacy and bandwidth risks, and it would not solve browser-engine limitations.
-
 ## Deploy to Cloudflare
 
-1. Create a Cloudflare API token with permission to deploy Workers and manage Workers scripts for the intended account.
-2. In GitHub repository Settings → Secrets and variables → Actions, add:
-   - `CLOUDFLARE_API_TOKEN`
-   - `CLOUDFLARE_ACCOUNT_ID`
-3. Push to `main` or run the **Browser checks and Cloudflare deploy** workflow manually.
-4. The Worker will be deployed as `aeges-browser` to the account's Workers environment. Cloudflare will provide a `workers.dev` URL if enabled for the account.
+Deployment is enabled directly in `.github/workflows/check.yml` with `CLOUDFLARE_DEPLOY_ENABLED: 'true'`. It runs automatically on pushes to `main` after checks pass, and can also be started manually. Pull requests run checks but do not deploy.
 
-Do not put Cloudflare credentials in frontend files, repository code, or public variables.
+In GitHub repository Settings → Secrets and variables → Actions, add these two repository secrets:
 
-For local development, install dependencies and run:
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+No Cloudflare deployment-enable variable is required. Keep the token and account ID in GitHub Secrets; never put either in browser code or public repository variables.
+
+### API token permissions
+
+For the first deployment, because Wrangler may need to create the Worker named `aeges-browser`, give the account-owned API token **Workers Admin** at the account's Workers product scope. This is the current minimum role that can create a Worker. Once the Worker exists, the token can be narrowed to **Workers Editor** scoped only to `aeges-browser` for subsequent deployments.
+
+If the token UI exposes the legacy permission groups instead of the newer Workers roles, use **Account → Workers Scripts → Edit** for script deployment. Add **Zone → Workers Routes → Edit** only if you later attach or change a custom domain/route through Wrangler. This project currently deploys to the Worker's `workers.dev` address, so zone route permission is not needed for the current configuration.
+
+Do not grant DNS, billing, user administration, KV, R2, D1, Workers AI, or broad account permissions for this current deployment.
+
+For local development:
 
 ```sh
 npm install
 npm run dev
 ```
 
-## Browser-engine limitation — important
+## Browser implementation
 
-This repository's current interface is a web app/PWA. A web page cannot bypass another website's `Content-Security-Policy: frame-ancestors` or `X-Frame-Options` rules. Cloudflare cannot remove those restrictions for a browser client.
+The existing browser UI and its non-AI feature set remain in scope: tabs, navigation, address/search, bookmarks, history, quick access, downloads, private browsing, themes, keyboard shortcuts, responsive layout and offline application shell. These are not being removed.
 
-Therefore, this deployment does not yet provide Chrome-equivalent access to every website inside the app's embedded preview. The correct next step for a real browser is a native application shell with an actual browser engine (Android System WebView/Chromium on Android, and a corresponding engine for desktop). The browser UI and Cloudflare backend can then communicate while the engine loads websites directly, preserving each website's own cookies, JavaScript, redirects, navigation and security boundaries.
-
-Do not implement a general-purpose server-side URL proxy as a substitute for a browser engine.
-
-## Current web-app features
-
-- Responsive browser workspace and start page
-- Address/search bar, tabs, back/forward/reload/home
-- Bookmarks, quick links and local history
-- Basic private-session toggle
-- Dark/light appearance
-- PWA shell and offline caching of app assets
-- Keyboard shortcuts
+The current repository is the web interface and Cloudflare-hosted server foundation. The full browser implementation must continue beyond the current embedded-page prototype, including a real browsing surface/engine, functional downloads, isolated private sessions, browser permission handling, and persistent browser data. AI/assistant features remain excluded.
 
 ## Data and privacy
 
-Bookmarks, shortcuts, history and theme are stored in local browser storage. Private mode currently prevents new visits from being persisted to the app's history; it is not a full private browsing profile and does not hide activity from websites, networks or service providers. Do not treat this prototype's private toggle as equivalent to Chrome Incognito.
+The current prototype stores bookmarks, shortcuts, history and theme locally. Its current private toggle is not yet an isolated browser profile; proper private-session isolation remains part of the browser implementation.
