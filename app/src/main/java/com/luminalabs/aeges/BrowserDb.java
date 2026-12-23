@@ -5,10 +5,10 @@ import android.database.*;
 import android.database.sqlite.*;
 
 public final class BrowserDb extends SQLiteOpenHelper {
-    public BrowserDb(Context c) { super(c,"aeges-browser.db",null,3); }
+    public BrowserDb(Context c) { super(c,"aeges-browser.db",null,4); }
     @Override public void onCreate(SQLiteDatabase db) {
         // Device-only state and local caches. Cross-device browser records live in Cloudflare D1.
-        db.execSQL("CREATE TABLE downloads(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,url TEXT NOT NULL,path TEXT,status TEXT,created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE downloads(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,url TEXT NOT NULL,path TEXT,status TEXT,download_id INTEGER,created_at INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)");
         db.execSQL("CREATE TABLE tab_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT,title TEXT,position INTEGER NOT NULL,last_active INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE site_permissions(origin TEXT NOT NULL,permission TEXT NOT NULL,decision TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(origin,permission))");
@@ -22,6 +22,9 @@ public final class BrowserDb extends SQLiteOpenHelper {
             db.execSQL("CREATE TABLE IF NOT EXISTS site_permissions(origin TEXT NOT NULL,permission TEXT NOT NULL,decision TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(origin,permission))");
             db.execSQL("CREATE TABLE IF NOT EXISTS password_vault(id INTEGER PRIMARY KEY AUTOINCREMENT,origin TEXT NOT NULL,username TEXT NOT NULL,secret_cipher BLOB NOT NULL,iv_version INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(origin,username))");
             db.execSQL("CREATE TABLE IF NOT EXISTS adblock_exceptions(host TEXT PRIMARY KEY,created_at INTEGER NOT NULL)");
+        }
+        if(oldVersion<4) {
+            try{db.execSQL("ALTER TABLE downloads ADD COLUMN download_id INTEGER");}catch(SQLiteException ignored){}
         }
         // Version 3 stops creating or writing local bookmark/history/reading-list/crawl tables.
         // Legacy tables on an upgraded device are left untouched rather than silently deleting user data.
