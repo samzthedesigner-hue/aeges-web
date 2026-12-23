@@ -1,7 +1,7 @@
 {
-  "name": "browser-web-shell",
+  "name": "aeges-browser",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "check": "node --check app.js && node --check src/core.js && node --check worker/index.js && node --check worker/auth.js && node --check worker/data.js && node --check worker/search.js && node --check worker/news.js && node --check worker/crawl.js && node --check worker/adblock.js && node --check worker/security.js && node --check worker/addons.js && node --check worker/settings.js && node --check worker/media_search.js && node --check worker/cache_metrics.js && node --check worker/cache_api.js && node --test",
