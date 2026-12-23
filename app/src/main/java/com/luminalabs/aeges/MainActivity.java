@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
         Button reload=button("↻"); reload.setOnClickListener(v->{if(current()!=null)current().view.reload();});
         address=new AutoCompleteTextView(this); address.setSingleLine(true); address.setHint("Search or enter website"); address.setTextColor(-1); address.setHintTextColor(0xffaab3c2); address.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
         suggestionsAdapter=new ArrayAdapter<>(this,android.R.layout.simple_dropdown_item_1line,new ArrayList<>());
-        address.setThreshold(2);address.setAdapter(suggestionsAdapter);
+        address.setThreshold(2);address.setAdapter(suggestionsAdapter);address.setOnItemClickListener((parent,view,position,id)->{String suggestion=suggestionsAdapter.getItem(position);if(suggestion!=null)navigate(suggestion);});
         address.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
             public void onTextChanged(CharSequence s,int start,int before,int count){}
