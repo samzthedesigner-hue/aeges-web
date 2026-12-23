@@ -129,14 +129,7 @@ public final class MainActivity extends Activity {
         });
         t.view.setDownloadListener((url,ua,disposition,mime,length)->{
             if((mime!=null&&(mime.startsWith("video/")||mime.startsWith("audio/")))&&!getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_video_downloads",true)){toast("Video and audio downloads are disabled in Add-ons.");return;}
-            android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(Uri.parse(url));
-            String cookie=CookieManager.getInstance().getCookie(url);if(cookie!=null)req.addRequestHeader("Cookie",cookie);
-            req.addRequestHeader("User-Agent",ua);
-            req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            req.setTitle(URLUtil.guessFileName(url,disposition,mime));req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);
-            long downloadId=((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
-            android.content.ContentValues record=new android.content.ContentValues();record.put("title",reqTitle(url,disposition,mime));record.put("url",url);record.put("status","queued");record.put("download_id",downloadId);record.put("created_at",System.currentTimeMillis());db.getWritableDatabase().insert("downloads",null,record);
-            toast("Download queued");
+            requestDownloadSafety(url,ua,disposition,mime);
         });
         tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));address.setText("");refreshTabs();if(!restoringTabs)showHomePage(t);
     }
@@ -299,6 +292,36 @@ public final class MainActivity extends Activity {
             db.setPermissionDecision(pendingGeoOrigin,Manifest.permission.ACCESS_FINE_LOCATION,granted?"allow":"block");
             pendingGeoCallback.invoke(pendingGeoOrigin,granted,false);pendingGeoCallback=null;pendingGeoOrigin=null;
         }
+    }
+    private void requestDownloadSafety(String url,String userAgent,String disposition,String mime){
+        if(BrowserApi.baseUrl(this).isEmpty()){beginDownload(url,userAgent,disposition,mime);return;}
+        try{
+            org.json.JSONObject body=new org.json.JSONObject();body.put("url",url);
+            BrowserApi.postPublic(this,"/api/v1/security/check-url",body,(result,error)->{
+                if(error!=null||result.isNull("safe")){
+                    new AlertDialog.Builder(this).setTitle("Download safety unknown").setMessage("Aeges could not verify this download URL. Continue anyway?")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->beginDownload(url,userAgent,disposition,mime)).show();return;
+                }
+                if(!result.optBoolean("safe",false)){
+                    new AlertDialog.Builder(this).setTitle("Potentially dangerous download").setMessage("This URL appears in a known threat feed. Downloading may put your device or accounts at risk.")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Download anyway",(d,w)->beginDownload(url,userAgent,disposition,mime)).show();return;
+                }
+                beginDownload(url,userAgent,disposition,mime);
+            });
+        }catch(Exception e){toast("Unable to check download URL.");}
+    }
+    private void beginDownload(String url,String userAgent,String disposition,String mime){
+        try{
+            android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(Uri.parse(url));
+            String cookie=CookieManager.getInstance().getCookie(url);if(cookie!=null)req.addRequestHeader("Cookie",cookie);
+            if(userAgent!=null&&!userAgent.isEmpty())req.addRequestHeader("User-Agent",userAgent);
+            String referer=current()==null?"":current().url;if(referer!=null&&!referer.isEmpty())req.addRequestHeader("Referer",referer);
+            req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setTitle(URLUtil.guessFileName(url,disposition,mime));req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);
+            long downloadId=((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
+            android.content.ContentValues record=new android.content.ContentValues();record.put("title",reqTitle(url,disposition,mime));record.put("url",url);record.put("status","queued");record.put("download_id",downloadId);record.put("created_at",System.currentTimeMillis());db.getWritableDatabase().insert("downloads",null,record);
+            toast("Download queued");
+        }catch(Exception e){toast("Unable to start download.");}
     }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
