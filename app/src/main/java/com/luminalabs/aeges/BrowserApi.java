@@ -67,7 +67,7 @@ public final class BrowserApi {
         try{String encoded=java.net.URLEncoder.encode(query,"UTF-8");String type=java.net.URLEncoder.encode(searchCategory(c),"UTF-8");request(c,"GET","/api/v1/search?q="+encoded+"&type="+type+"&limit=20",null,false,cb);}
         catch(Exception e){cb.onComplete(new JSONObject(),e.getMessage());}
     }
-    public static void post(Context c,String path,JSONObject body,Callback cb){request(c,"POST",path,body,true,cb);}
+    public static void post(Context c,String path,JSONObject body,Callback cb){request(c,"POST",path,body,true,cb);}\n    public static void postPublic(Context c,String path,JSONObject body,Callback cb){request(c,"POST",path,body,false,cb);}
     public static void delete(Context c,String path,Callback cb){request(c,"DELETE",path,null,true,cb);}
     private static void request(Context context,String method,String path,JSONObject body,boolean authenticated,Callback callback){
         final Context app=context.getApplicationContext();
