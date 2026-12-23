@@ -1,0 +1,77 @@
+package com.luminalabs.aeges;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class AegesApiClient {
+    public interface Callback { void complete(JSONObject data, String error); }
+    private static final String PREFS="aeges_backend";
+    private final Context context;
+    private final SharedPreferences prefs;
+    private final ExecutorService io=Executors.newFixedThreadPool(3);
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final String deviceId;
+    public AegesApiClient(Context c) {
+        context=c.getApplicationContext();prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
+        String d=prefs.getString("device_id",null);
+        if(d==null){d=UUID.randomUUID().toString();prefs.edit().putString("device_id",d).apply();}
+        deviceId=d;
+    }
+    public String getBackendUrl(){return prefs.getString("backend_url","");}
+    public boolean isConfigured(){return !getBackendUrl().isEmpty();}
+    public boolean isSignedIn(){return !getToken().isEmpty();}
+    public String getDeviceId(){return deviceId;}
+    public void setBackendUrl(String value){String v=value==null?"":value.trim();if(!v.isEmpty()){if(!v.startsWith("https://"))throw new IllegalArgumentException("Use the HTTPS Cloudflare Worker URL.");while(v.endsWith("/"))v=v.substring(0,v.length()-1);}prefs.edit().putString("backend_url",v).apply();}
+    public void saveToken(String token) throws Exception {
+        if(token==null||token.isEmpty()){prefs.edit().remove("session_token").apply();return;}
+        byte[] encrypted=VaultCrypto.encrypt(token.getBytes(StandardCharsets.UTF_8));
+        prefs.edit().putString("session_token",Base64.encodeToString(encrypted,Base64.NO_WRAP)).apply();
+        java.util.Arrays.fill(encrypted,(byte)0);
+    }
+    private String getToken(){
+        try{String raw=prefs.getString("session_token","");if(raw.isEmpty())return "";byte[] bytes=Base64.decode(raw,Base64.NO_WRAP);byte[] clear=VaultCrypto.decrypt(bytes);String token=new String(clear,StandardCharsets.UTF_8);java.util.Arrays.fill(clear,(byte)0);return token;}
+        catch(Exception e){return "";}
+    }
+    public void request(String method,String path,JSONObject payload,Callback callback){
+        io.execute(()->{
+            JSONObject result=null;String error=null;HttpURLConnection c=null;
+            try{
+                if(!isConfigured())throw new IOException("Set the Cloudflare backend URL in Aeges settings first.");
+                URL url=new URL(getBackendUrl()+path);c=(HttpURLConnection)url.openConnection();c.setRequestMethod(method);c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("Accept","application/json");c.setRequestProperty("X-Client-ID",deviceId);
+                String token=getToken();if(!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);
+                if(payload!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=utf-8");try(OutputStream out=c.getOutputStream()){out.write(payload.toString().getBytes(StandardCharsets.UTF_8));}}
+                int status=c.getResponseCode();InputStream stream=status>=400?c.getErrorStream():c.getInputStream();StringBuilder text=new StringBuilder();
+                if(stream!=null)try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)text.append(line);}
+                result=text.length()>0?new JSONObject(text.toString()):new JSONObject();
+                if(status<200||status>=300)error=result.optString("error","Backend returned HTTP "+status);
+            }catch(Exception e){error=e.getMessage()==null?"Backend request failed":e.getMessage();}
+            finally{if(c!=null)c.disconnect();}
+            JSONObject finalResult=result;String finalError=error;main.post(()->{if(callback!=null)callback.complete(finalResult,finalError);});
+        });
+    }
+    public void login(String email,String password,Callback cb){
+        try{JSONObject b=new JSONObject().put("email",email).put("password",password).put("deviceId",deviceId);
+            request("POST","/api/v1/auth/login",b,(data,error)->{String authError=error;if(authError==null)try{saveToken(data.optString("token"));registerDevice();}catch(Exception e){authError=e.getMessage();}if(cb!=null)cb.complete(data,authError);});
+        }catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}
+    }
+    public void register(String email,String password,Callback cb){try{request("POST","/api/v1/auth/register",new JSONObject().put("email",email).put("password",password),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void logout(Callback cb){request("POST","/api/v1/auth/logout",new JSONObject(),(data,error)->{try{saveToken("");}catch(Exception ignored){}if(cb!=null)cb.complete(data,error);});}
+    public void registerDevice(){try{request("POST","/api/v1/register",new JSONObject().put("clientId",deviceId).put("label","Aeges Android").put("platform","android"),null);}catch(Exception ignored){}}
+    public void pushEvent(String type,JSONObject payload){if(!isSignedIn())return;try{JSONObject event=new JSONObject().put("type",type).put("payload",payload).put("createdAt",System.currentTimeMillis()/1000);org.json.JSONArray events=new org.json.JSONArray().put(event);request("POST","/api/v1/sync/push",new JSONObject().put("deviceId",deviceId).put("events",events),null);}catch(Exception ignored){}}
+    public void search(String query,Callback cb){request("GET","/api/v1/search?q="+Uri.encode(query)+"&type=all&limit=20",null,cb);}
+    public void news(Callback cb){request("GET","/api/v1/news?category=all&limit=30",null,cb);}
+    public void crawl(String url,Callback cb){try{request("POST","/api/v1/crawl",new JSONObject().put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void close(){io.shutdownNow();}
+}
