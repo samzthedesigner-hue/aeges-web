@@ -27,7 +27,7 @@ AI assistant functionality is excluded.
 
 - Chromium WebView rendering with an Aeges start page, quick links, synced bookmark shortcuts, multi-tab navigation and local tab-session restoration.
 - Private browsing in a separate WebView data-directory process.
-- Cloudflare-backed bookmarks, history, reading list and account/device operations.
+- Cloudflare-backed bookmarks, visited-page and search history, reading list, search preferences and account/device operations.
 - Browser downloads through Android DownloadManager, including site cookies and user-agent headers, progress status, open and remove controls.
 - Per-site camera, microphone and location permission decisions; website file uploads through Android's document picker.
 - Built-in ad/tracker blocking, reader mode, dark mode and page screenshots.
@@ -35,7 +35,7 @@ AI assistant functionality is excluded.
 
 ## Current limitations and prerequisites
 
-- The Worker currently has no D1 database binding in wrangler.jsonc. Authenticated sync, account, add-on and crawl APIs deliberately fail closed until a real D1 database is created, its actual ID is bound as DB, and migrations 0001 through 0006 are applied.
+- The Worker currently has no D1 database binding in wrangler.jsonc. Authenticated sync, account, add-on and crawl APIs deliberately fail closed until a real D1 database is created, its actual ID is bound as DB, and migrations 0001 through 0007 are applied.
 - Email verification and password-reset delivery are not implemented. No email provider has been configured, so the current email/password account flow does not claim to verify mailbox ownership or provide recovery.
 - Add-ons currently mean the built-in Aeges features above. Arbitrary third-party browser extensions and an external add-on repository are not implemented; Android WebView does not provide the same extension runtime as desktop Chromium.
 - Search and threat-feed providers are external services. Availability, rate limits and their terms can vary; each provider is isolated so one failure does not invalidate every search.
