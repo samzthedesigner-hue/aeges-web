@@ -61,3 +61,27 @@ test("authentication routes reject cross-origin requests", async () => {
   }), env);
   assert.equal(response.status, 403);
 });
+
+test("metasearch aggregates independent programming sources and tolerates failures", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async (input)=>{
+    const url=new URL(String(input));
+    if(url.hostname==="api.stackexchange.com") return Response.json({items:[{title:"Java async patterns",link:"https://stackoverflow.com/questions/1",score:12,is_answered:true,tags:["java"]}]});
+    if(url.hostname==="api.github.com") return Response.json({items:[{full_name:"sample/project",html_url:"https://github.com/sample/project",description:"Java project",stargazers_count:5,language:"Java",forks_count:1}]});
+    if(url.hostname==="hn.algolia.com") return Response.json({hits:[{objectID:"2",title:"Java discussion",url:"https://example.org/java",points:4,author:"reader",num_comments:2}]});
+    if(url.hostname==="dev.to") return Response.json([]);
+    if(url.hostname==="registry.npmjs.org") return Response.json({objects:[]});
+    if(url.hostname==="pypi.org") return new Response("missing",{status:404});
+    return new Response("unexpected upstream",{status:502});
+  };
+  try {
+    const response=await worker.fetch(new Request("https://browser.example/api/v1/search?q=java&type=programming&limit=10"),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.type,"programming");
+    assert.equal(body.count,3);
+    assert.ok(body.results.some(x=>x.source==="stackoverflow"));
+    assert.ok(body.results.some(x=>x.source==="github"));
+    assert.ok(body.results.some(x=>x.source==="hackernews"));
+  } finally { globalThis.fetch=originalFetch; }
+});
