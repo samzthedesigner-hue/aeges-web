@@ -83,7 +83,10 @@ public final class AegesApiClient {
     public void cloudDownloads(Callback cb){request("GET","/api/v1/downloads",null,cb);}
     public void downloadAction(String downloadId,String action,Callback cb){request("POST","/api/v1/downloads/"+Uri.encode(downloadId)+"/"+action,new JSONObject(),cb);}
     public long enqueueCloudFileDownload(String downloadId){android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(Uri.parse(getBackendUrl()+"/api/v1/downloads/"+Uri.encode(downloadId)+"/file"));req.addRequestHeader("Authorization","Bearer "+getToken());req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setTitle("Aeges cloud download");req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);return ((android.app.DownloadManager)context.getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(req);}
-    public void addonCatalog(Callback cb){request("GET","/api/v1/addons/repository",null,cb);}
+    public void addonCatalog(Callback cb){addonCatalog("","popular","",cb);}
+    public void addonCatalog(String query,String sort,String category,Callback cb){String path="/api/v1/addons/repository?sort="+Uri.encode(sort==null?"popular":sort)+"&q="+Uri.encode(query==null?"":query)+"&category="+Uri.encode(category==null?"":category);request("GET",path,null,cb);}
+    public void addonCategories(Callback cb){request("GET","/api/v1/addons/categories",null,cb);}
+    public void uninstallAddon(String addonId,Callback cb){try{request("POST","/api/v1/addons/uninstall",new JSONObject().put("addonId",addonId),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void installedAddons(Callback cb){request("GET","/api/v1/addons/list",null,cb);}
     public void toggleAddon(String addonId,boolean enabled,Callback cb){try{request("POST","/api/v1/addons/toggle",new JSONObject().put("addonId",addonId).put("enabled",enabled),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void setAddonPermission(String addonId,String permission,boolean granted,Callback cb){try{request("POST","/api/v1/addons/permissions",new JSONObject().put("addonId",addonId).put("permission",permission).put("granted",granted),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
