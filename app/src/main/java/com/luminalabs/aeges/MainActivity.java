@@ -26,9 +26,9 @@ public final class MainActivity extends Activity {
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
     private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
-    private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab; }
+    private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab,loaded; }
     @Override public void onCreate(Bundle b) {
-        super.onCreate(b); db=new BrowserDb(this); AdBlocker.loadCache(this); buildUi(); newTab(false); if(!BrowserApi.baseUrl(this).isEmpty())AdBlocker.update(this,(count,error)->{}); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
+        super.onCreate(b); db=new BrowserDb(this); AdBlocker.loadCache(this); buildUi(); restoreTabs(); if(!BrowserApi.baseUrl(this).isEmpty())AdBlocker.update(this,(count,error)->{}); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7);
     }
@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
                 if(AdBlocker.shouldBlock(r.getUrl().toString()))return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));
                 return super.shouldInterceptRequest(v,r);
             }
-            @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.url=url;if(active==tabs.indexOf(t))address.setText(url);}
+            @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.loaded=true;t.url=url;if(active==tabs.indexOf(t))address.setText(url);}
             @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
         });
         t.view.setWebChromeClient(new WebChromeClient(){
@@ -95,7 +95,48 @@ public final class MainActivity extends Activity {
     }
     private void refreshTabs(){
         tabsBar.removeAllViews();
-        for(int i=0;i<tabs.size();i++){final int index=i;Button b=button((i==active?"● ":"")+tabs.get(i).title);b.setOnClickListener(v->{active=index;viewport.removeAllViews();viewport.addView(current().view,new FrameLayout.LayoutParams(-1,-1));address.setText(current().url);refreshTabs();});tabsBar.addView(b,new LinearLayout.LayoutParams(0,dp(42),1));}
+        for(int i=0;i<tabs.size();i++){
+            final int index=i;Button b=button((i==active?"● ":"")+tabs.get(i).title);
+            b.setOnClickListener(v->selectTab(index));
+            b.setOnLongClickListener(v->{closeTab(index);return true;});
+            tabsBar.addView(b,new LinearLayout.LayoutParams(0,dp(42),1));
+        }
+    }
+    private void selectTab(int index){
+        if(index<0||index>=tabs.size())return;
+        active=index;viewport.removeAllViews();Tab t=current();
+        viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));address.setText(t.url);
+        if(!t.loaded&&!t.url.isEmpty()){t.loaded=true;t.view.loadUrl(t.url);}
+        refreshTabs();
+    }
+    private void closeTab(int index){
+        if(index<0||index>=tabs.size())return;
+        Tab removed=tabs.remove(index);removed.view.stopLoading();removed.view.destroy();
+        if(tabs.isEmpty()){active=0;newTab(false);return;}
+        if(index<active)active--;else if(index==active)active=Math.min(index,tabs.size()-1);
+        selectTab(active);
+    }
+    private void restoreTabs(){
+        Cursor saved=null;ArrayList<String> urls=new ArrayList<>(),titles=new ArrayList<>();int selected=0;
+        try{
+            saved=db.getSavedTabs();
+            while(saved.moveToNext()){
+                String url=saved.getString(0),title=saved.getString(1);
+                if(url==null||url.isEmpty())continue;
+                urls.add(url);titles.add(title==null||title.isEmpty()?"Restored tab":title);
+                if(saved.getInt(3)==1)selected=urls.size()-1;
+            }
+        }catch(Exception ignored){}finally{if(saved!=null)saved.close();}
+        if(urls.isEmpty()){newTab(false);return;}
+        for(int i=0;i<urls.size()&&i<20;i++){
+            newTab(false);Tab t=current();t.url=urls.get(i);t.title=titles.get(i);t.loaded=false;
+        }
+        active=Math.min(selected,tabs.size()-1);selectTab(active);
+    }
+    private void saveTabs(){
+        ArrayList<String> urls=new ArrayList<>(),titles=new ArrayList<>();int selected=0;
+        for(int i=0;i<tabs.size();i++){Tab t=tabs.get(i);if(t.privateTab)continue;urls.add(t.url);titles.add(t.title);if(i==active)selected=urls.size()-1;}
+        db.saveTabs(urls,titles,selected);
     }
     private void navigate(String raw){
         String q=raw.trim();if(q.isEmpty())return;
@@ -103,7 +144,7 @@ public final class MainActivity extends Activity {
         if(q.matches("(?i)^https?://.*"))url=q;
         else if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$"))url="https://"+q;
         else {
-            if(BrowserApi.baseUrl(this).isEmpty()){url="https://duckduckgo.com/?q="+Uri.encode(q);current().view.loadUrl(url);current().url=url;return;}
+            if(BrowserApi.baseUrl(this).isEmpty()){url="https://duckduckgo.com/?q="+Uri.encode(q);current().view.loadUrl(url);current().url=url;current().loaded=true;return;}
             final String query=q;BrowserApi.search(this,query,(data,error)->{
                 if(error!=null){current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(query));return;}
                 current().view.loadDataWithBaseURL(BrowserApi.baseUrl(this)+"/",searchHtml(data,query),"text/html","UTF-8",null);
@@ -254,6 +295,7 @@ public final class MainActivity extends Activity {
             pendingFileChooser.onReceiveValue(results);pendingFileChooser=null;
         }
     }
-    @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1){viewport.removeView(t.view);tabs.remove(active);active=Math.max(0,active-1);viewport.addView(current().view);refreshTabs();}else super.onBackPressed();}
+    @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1)closeTab(active);else super.onBackPressed();}
+    @Override protected void onPause(){saveTabs();super.onPause();}
     @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
 }
