@@ -89,5 +89,5 @@ public final class AegesApiClient {
     public void setAddonPermission(String addonId,String permission,boolean granted,Callback cb){try{request("POST","/api/v1/addons/permissions",new JSONObject().put("addonId",addonId).put("permission",permission).put("granted",granted),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void installAddon(String addonId,Callback cb){try{request("POST","/api/v1/addons/install",new JSONObject().put("addonId",addonId),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void saveSession(org.json.JSONArray tabs,int active){if(!isSignedIn())return;try{org.json.JSONObject state=new org.json.JSONObject().put("tabs",tabs).put("active",active);String uid=prefs.getString("user_id","");String sid=deviceId+"-"+uid;request("PUT","/api/v1/sessions",new JSONObject().put("id",sid).put("deviceId",deviceId).put("label","Aeges Android").put("state",state),null);}catch(Exception ignored){}}
-    public void close(){io.shutdownNow();}
+    public void close(){io.shutdown();}
 }
