@@ -1,5 +1,6 @@
 import { handleAuth } from "./auth.js";
-import { search, autocomplete } from "./search.js";\nimport { handleData } from "./data.js";
+import { search, autocomplete } from "./search.js";
+import { handleData } from "./data.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
