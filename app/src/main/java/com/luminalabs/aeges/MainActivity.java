@@ -22,6 +22,9 @@ public final class MainActivity extends Activity {
     private int active=0;
     private BrowserDb db;
     private AegesApiClient api;
+    private final android.os.Handler suggestionHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private android.widget.ListPopupWindow suggestionsPopup;
+    private Runnable suggestionTask;
     private final android.os.Handler heartbeatHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final java.util.Set<String> safeApproved=java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     private final Runnable heartbeatTask=new Runnable(){@Override public void run(){if(api!=null&&api.isSignedIn())api.heartbeat();heartbeatHandler.postDelayed(this,30000);}};
@@ -38,6 +41,7 @@ public final class MainActivity extends Activity {
         Button forward=button("›"); forward.setOnClickListener(v->{if(current()!=null&&current().view.canGoForward())current().view.goForward();});
         Button reload=button("↻"); reload.setOnClickListener(v->{if(current()!=null)current().view.reload();});
         address=new EditText(this); address.setSingleLine(true); address.setHint("Search or enter website"); address.setTextColor(-1); address.setHintTextColor(0xffaab3c2); address.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){if(!address.hasFocus()||!api.isConfigured()||s.length()<2){hideSuggestions();return;}if(suggestionTask!=null)suggestionHandler.removeCallbacks(suggestionTask);String query=s.toString().trim();suggestionTask=()->api.autocomplete(query,(data,error)->{if(error==null&&data!=null&&address.hasFocus()&&address.getText().toString().trim().equals(query))showSuggestions(data);});suggestionHandler.postDelayed(suggestionTask,350);}public void afterTextChanged(android.text.Editable e){}});
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_GO||a==EditorInfo.IME_ACTION_DONE){navigate(address.getText().toString());((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);return true;}return false;});
         Button go=button("Go"); go.setOnClickListener(v->navigate(address.getText().toString()));
@@ -97,8 +101,15 @@ public final class MainActivity extends Activity {
         tabsBar.removeAllViews();
         for(int i=0;i<tabs.size();i++){final int index=i;Button b=button((i==active?"● ":"")+tabs.get(i).title);b.setOnClickListener(v->{active=index;viewport.removeAllViews();viewport.addView(current().view,new FrameLayout.LayoutParams(-1,-1));address.setText(current().url);refreshTabs();});tabsBar.addView(b,new LinearLayout.LayoutParams(0,dp(42),1));}
     }
+    private void showSuggestions(org.json.JSONObject data){
+        org.json.JSONArray rows=data.optJSONArray("suggestions");ArrayList<String> values=new ArrayList<>();if(rows!=null)for(int i=0;i<rows.length();i++){String value=rows.optString(i);if(!value.isEmpty())values.add(value);}
+        if(values.isEmpty()){hideSuggestions();return;}
+        if(suggestionsPopup==null){suggestionsPopup=new android.widget.ListPopupWindow(this);suggestionsPopup.setAnchorView(address);suggestionsPopup.setWidth(-1);suggestionsPopup.setHeight(dp(220));suggestionsPopup.setModal(false);suggestionsPopup.setOnItemClickListener((parent,view,position,id)->{String value=(String)parent.getItemAtPosition(position);hideSuggestions();address.setText(value);navigate(value);});}
+        suggestionsPopup.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,values));if(!suggestionsPopup.isShowing())suggestionsPopup.show();
+    }
+    private void hideSuggestions(){if(suggestionsPopup!=null&&suggestionsPopup.isShowing())suggestionsPopup.dismiss();}
     private void navigate(String raw){
-        String q=raw.trim();if(q.isEmpty())return;
+        String q=raw.trim();if(q.isEmpty())return;if(suggestionTask!=null)suggestionHandler.removeCallbacks(suggestionTask);hideSuggestions();
         if(q.matches("(?i)^https?://.*")){current().view.loadUrl(q);current().url=q;return;}
         if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$")){String u="https://"+q;current().view.loadUrl(u);current().url=u;return;}
         if(api.isConfigured()){api.search(q,"all",(data,error)->{if(error==null&&data!=null)showSearchResults(data);else current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(q));});}
@@ -251,5 +262,5 @@ public final class MainActivity extends Activity {
         db.saveTabs(urls,titles,active);
         if(api!=null&&api.isSignedIn())try{org.json.JSONArray rows=new org.json.JSONArray();for(int i=0;i<urls.size();i++)rows.put(new org.json.JSONObject().put("url",urls.get(i)).put("title",titles.get(i)));api.saveSession(rows,active);}catch(Exception ignored){}
     }
-    @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();heartbeatHandler.removeCallbacks(heartbeatTask);api.disconnect();db.close();api.close();super.onDestroy();}
+    @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();heartbeatHandler.removeCallbacks(heartbeatTask);if(suggestionTask!=null)suggestionHandler.removeCallbacks(suggestionTask);hideSuggestions();api.disconnect();db.close();api.close();super.onDestroy();}
 }
