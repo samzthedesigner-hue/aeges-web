@@ -17,13 +17,13 @@ AI features are intentionally excluded.
 
 The AEGIS Knowledge Engine feature set is being adapted to Cloudflare Workers and D1 rather than deploying its Flask/Python/Render implementation unchanged.
 
-- Meta-search categories: general, programming, academic, books, social, news and education; 30+ provider adapters; deduplication, relevance ranking, autocomplete, image/video search endpoints and search-source discovery.
+- Meta-search categories: general, programming, academic, books, social, news and education; 30+ provider adapters across the AEGIS categories; live provider queries, deduplication, relevance ranking, Wikipedia/DuckDuckGo autocomplete, Wikimedia Commons/Open Library/Gutendex image search, Internet Archive video search and search-source discovery.
 - Web crawling: robots.txt checks, bounded same-origin topic crawling, content and metadata extraction, link discovery, indexed storage and crawl-job status/search.
 - Downloads: server-managed download jobs, safe URL validation, R2 object storage, status metadata and file retrieval.
-- News: RSS/Atom feeds across general, technology, science, programming and academic categories; scheduled refresh every 15 minutes and trending feed.
+- News: All configured AEGIS RSS/Atom feeds across general, technology, science, programming and academic categories; parallel scheduled refresh every 15 minutes and trending feed.
 - Authentication: Aeges-owned email/password accounts, PBKDF2 password hashing, bearer sessions, logout/revocation, password change/reset and email-verification token workflows. No Supabase, Firebase, Google OAuth or external authentication database.
 - Add-ons: built-in/catalogue entries, search/sort/popularity/rating, install/uninstall/toggle and per-user permission grants. Executable extension code is delegated to the Android permission-controlled extension runtime; arbitrary server-side script evaluation is deliberately prohibited.
-- Privacy/security: per-device incognito state, data clearing, URL threat-list checks, request rate limiting and safe URL validation.
+- Privacy/security: per-device incognito state, data clearing, URL threat-list checks populated from the URLhaus host feed (refreshed at most every six hours), request rate limiting and SSRF-aware server-side fetch validation.
 - Android relay: persistent operation queue, device registration/heartbeat/disconnect, sync push/pull, session and preference sync.
 - Cache and lifecycle: D1-backed search cache metrics/clear operations, device heartbeats and server health. Render-specific self-pinging and sleep threads are not carried over: Cloudflare manages Worker instance lifecycle and scaling.
 
@@ -47,7 +47,7 @@ Authenticated endpoints require Authorization: Bearer <session-token>. Passwords
 
 Apply migrations/0001_browser_core.sql and migrations/0002_aegis_backend.sql to a D1 database. Bind it as DB. Create an R2 bucket and bind it as FILES. The D1/R2 binding examples are commented in wrangler.jsonc because a real D1 database ID and bucket must be provisioned in the target Cloudflare account. Do not insert fabricated resource IDs. Optional Worker bindings: EMAIL_DELIVERY (Aeges email delivery service), ADMIN_TOKEN (secret for administrative routes), and PUBLIC_APP_ORIGIN.
 
-The Worker can serve the optional static companion UI, but ordinary website navigation remains direct from the Android browser to the destination website.
+The Android app now connects to the Worker for account sign-in/registration, AEGIS meta-search and news, cloud bookmarks/history/reading list, crawl requests, add-on catalogue/permissions, cloud download requests, URL reputation checks, device heartbeat and browser-session sync. Set the Worker HTTPS URL in the app's Cloudflare backend setting after provisioning. The Worker can serve the optional static companion UI, but ordinary website navigation remains direct from the Android browser to the destination website.
 
 ## Development and verification
 
