@@ -1,4 +1,5 @@
 import { requireSession } from "./auth.js";
+import { search } from "./search.js";
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const clean=(value,max=500)=>String(value||"").replace(/<script\b[\s\S]*?<\/script>/gi," ").replace(/<style\b[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g," ").trim().slice(0,max);
@@ -56,6 +57,23 @@ async function fetchSameOrigin(url,origin){
 export async function handleCrawl(request,env,path){
   if(!env.DB)return json({error:"Backend database is not configured."},503);
   const session=await requireSession(request,env);if(!session)return json({error:"Unauthenticated."},401);
+  if(path==="/api/v1/crawl/topic"&&request.method==="POST"){
+    const body=await request.json().catch(()=>null),topic=typeof body?.topic==="string"?body.topic.trim():"";
+    if(!topic||topic.length>200)return json({error:"Provide a topic of up to 200 characters."},400);
+    const maxPages=Math.max(1,Math.min(3,Number.isInteger(body?.max_pages)?body.max_pages:3));
+    const results=await search(topic,"all",maxPages*3);
+    const seeds=[],seen=new Set();
+    for(const result of results){const seed=safeSeed(result.url);if(seed&&!seen.has(seed.href)){seen.add(seed.href);seeds.push(seed.href);}if(seeds.length>=maxPages)break;}
+    const jobs=[];let pagesCrawled=0;
+    for(const seedUrl of seeds){
+      const internalUrl=new URL(request.url);internalUrl.pathname="/api/v1/crawl";
+      const internalRequest=new Request(internalUrl,{method:"POST",headers:{"content-type":"application/json","authorization":request.headers.get("authorization")||""},body:JSON.stringify({url:seedUrl,max_pages:1})});
+      const response=await handleCrawl(internalRequest,env,"/api/v1/crawl");
+      const result=await response.json().catch(()=>({}));
+      if(response.ok){jobs.push(result);pagesCrawled+=result.pages_crawled||0;}
+    }
+    return json({topic,jobs,pages_crawled:pagesCrawled},201);
+  }
   if(path==="/api/v1/crawl"&&request.method==="POST"){
     const body=await request.json().catch(()=>null),seed=safeSeed(body?.url);
     if(!seed)return json({error:"Provide a public HTTP or HTTPS page URL."},400);
