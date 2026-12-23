@@ -28,7 +28,7 @@ AI assistant functionality is excluded.
 - Chromium WebView rendering with an Aeges start page, quick links, synced bookmark shortcuts, multi-tab navigation and local tab-session restoration.
 - Private browsing in a separate WebView data-directory process.
 - Cloudflare-backed bookmarks, visited-page and search history, reading list, search preferences and account/device operations.
-- Browser downloads through Android DownloadManager, including site cookies and user-agent headers, progress status, open and remove controls.
+- Browser downloads through Android DownloadManager, including site cookies and user-agent headers, pre-download threat-feed checks, progress status, open and remove controls.
 - Per-site camera, microphone and location permission decisions; website file uploads through Android's document picker.
 - Built-in ad/tracker blocking, reader mode, dark mode and page screenshots.
 - Search category selection (including images and videos), autocomplete, category-based news and trending topics, URL safety checks, cache controls and built-in add-on management.
