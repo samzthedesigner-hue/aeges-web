@@ -10,6 +10,7 @@ import { handleSettings } from "./settings.js";
 import { searchImages, searchVideos } from "./media_search.js";
 import { handleCache } from "./cache_api.js";
 import { handleSearchHistory } from "./search_history.js";
+import { enforceApiRateLimit } from "./rate_limit.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
@@ -30,6 +31,8 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if (!sameOrigin(request, url)) return json({ error: "Cross-origin API requests are not allowed." }, 403);
+    const rateLimitResponse=await enforceApiRateLimit(request,env,url.pathname);
+    if(rateLimitResponse)return rateLimitResponse;
     if (url.pathname.startsWith(API_PREFIX + "auth/")) return handleAuth(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "crawl" || url.pathname.startsWith(API_PREFIX + "crawl/")) return handleCrawl(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "addons" || url.pathname.startsWith(API_PREFIX + "addons/")) return handleAddons(request, env, url.pathname);
