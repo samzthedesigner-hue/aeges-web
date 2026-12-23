@@ -61,8 +61,10 @@ public final class BrowserApi {
         try{String encoded=java.net.URLEncoder.encode(query,"UTF-8");request(c,"GET","/api/v1/autocomplete?q="+encoded,null,false,cb);}
         catch(Exception e){cb.onComplete(new JSONObject(),e.getMessage());}
     }
+    public static String searchCategory(Context c){return prefs(c).getString("search_category","all");}
+    public static void setSearchCategory(Context c,String category){prefs(c).edit().putString("search_category",category).apply();}
     public static void search(Context c,String query,Callback cb){
-        try{String encoded=java.net.URLEncoder.encode(query,"UTF-8");request(c,"GET","/api/v1/search?q="+encoded+"&type=all&limit=20",null,false,cb);}
+        try{String encoded=java.net.URLEncoder.encode(query,"UTF-8");String type=java.net.URLEncoder.encode(searchCategory(c),"UTF-8");request(c,"GET","/api/v1/search?q="+encoded+"&type="+type+"&limit=20",null,false,cb);}
         catch(Exception e){cb.onComplete(new JSONObject(),e.getMessage());}
     }
     public static void post(Context c,String path,JSONObject body,Callback cb){request(c,"POST",path,body,true,cb);}
