@@ -43,7 +43,13 @@ test("non-API requests are served as static assets", async () => {
   assert.equal(await response.text(), "asset");
 });
 
-test("private browser data routes require an authenticated account", async () => {\n  const db={prepare:()=>({bind:()=>({first:async()=>null})})};\n  const response=await worker.fetch(new Request("https://browser.example/api/v1/bookmarks"),{...env,DB:db});\n  assert.equal(response.status,401);\n});\n\ntest("authentication routes fail closed when D1 is not configured", async () => {
+test("private browser data routes require an authenticated account", async () => {
+  const db={prepare:()=>({bind:()=>({first:async()=>null})})};
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/bookmarks"),{...env,DB:db});
+  assert.equal(response.status,401);
+});
+
+test("authentication routes fail closed when D1 is not configured", async () => {
   const response = await worker.fetch(new Request("https://browser.example/api/v1/auth/register", {
     method: "POST",
     headers: { "content-type": "application/json" },
