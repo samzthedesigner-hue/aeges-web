@@ -37,7 +37,7 @@ function toast(message) {
 }
 function createTab(url = null) {
   const tab = { id: makeId(), title: url ? safeTitle(url) : "New tab", url, entries: url ? [url] : [], index: url ? 0 : -1 };
-  state.tabs.push(tab); state.activeId = tab.id; render();
+  state.tabs.push(tab); state.activeId = tab.id; renderTabs(); updateNavButtons();
   if (url) navigate(url, { alreadyNormalised: true });
 }
 function closeTab(id) {
@@ -159,7 +159,11 @@ function renderPanel() {
     state.history.forEach(h=>box.append(makeItem(h.title,new Date(h.visitedAt).toLocaleString()+" · "+h.url,()=>{closePanel();navigate(h.url);},null)));
   }
   if (state.panel === "downloads") {
-    if (!state.downloads.length) box.append(empty("Downloads created in this browser session will appear here."));
+    const tools = document.createElement("div"); tools.className = "panel-toolbar";
+    const exportBookmarks = document.createElement("button"); exportBookmarks.textContent = "Export bookmarks";
+    exportBookmarks.onclick = () => downloadTextFile("browser-bookmarks.json", JSON.stringify(state.bookmarks, null, 2), "application/json");
+    tools.append(exportBookmarks); box.append(tools);
+    if (!state.downloads.length) box.append(empty("No downloads created in this session. You can export your bookmarks here."));
     state.downloads.forEach(d=>box.append(makeItem(d.name,d.detail,()=>{},null)));
   }
   if (state.panel === "settings") renderSettings(box);
@@ -202,6 +206,7 @@ function downloadTextFile(name, content, type="text/plain") {
   const a=document.createElement("a");a.href=url;a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
   state.downloads.unshift({name,detail:"Created just now"});toast("Download started.");
+  if (state.panel === "downloads") renderPanel();
 }
 function handleFrameLoad() {
   const tab=activeTab();if(!tab?.url)return;
@@ -243,3 +248,6 @@ function init() {
   });
 }
 init();
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
