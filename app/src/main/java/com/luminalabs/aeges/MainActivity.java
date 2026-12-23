@@ -621,7 +621,7 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Close",null).setNeutralButton("Manage devices",(d,w)->showDevices())
                 .setPositiveButton("Sign out",(d,w)->BrowserApi.logout(this,(data,error)->{if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);toast(error==null?"Signed out":error);})).show();return;
         }
-        EditText email=new EditText(this);email.setSingleLine(true);email.setHint("Email address");email.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText email=new EditText(this);email.setSingleLine(true);email.setHint("Email address");email.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Password (12+ characters)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),0);form.addView(email);form.addView(password);
         new AlertDialog.Builder(this).setTitle("Sign in to Aeges").setView(form).setNegativeButton("Cancel",null)
