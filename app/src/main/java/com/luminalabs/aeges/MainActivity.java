@@ -119,7 +119,12 @@ public final class MainActivity extends Activity {
                 try{startActivityForResult(params.createIntent(),73);return true;}
                 catch(Exception e){pendingFileChooser=null;callback.onReceiveValue(null);return false;}
             }
-            @Override public boolean onCreateWindow(WebView view,boolean dialog,boolean gesture,android.os.Message resultMsg){return false;}
+            @Override public boolean onCreateWindow(WebView view,boolean dialog,boolean gesture,android.os.Message resultMsg){
+                if(!gesture||tabs.size()>=20)return false;
+                int before=tabs.size();newTab(false);if(tabs.size()==before)return false;
+                WebView.WebViewTransport transport=(WebView.WebViewTransport)resultMsg.obj;
+                transport.setWebView(current().view);resultMsg.sendToTarget();return true;
+            }
         });
         t.view.setDownloadListener((url,ua,disposition,mime,length)->{
             if((mime!=null&&(mime.startsWith("video/")||mime.startsWith("audio/")))&&!getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_video_downloads",true)){toast("Video and audio downloads are disabled in Add-ons.");return;}
