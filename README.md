@@ -35,7 +35,7 @@ AI assistant functionality is excluded.
 
 ## Current limitations and prerequisites
 
-- The Worker currently has no D1 database binding in wrangler.jsonc. Authenticated sync, account, add-on and crawl APIs deliberately fail closed until a real D1 database is created, its actual ID is bound as DB, and migrations 0001 through 0004 are applied.
+- The Worker currently has no D1 database binding in wrangler.jsonc. Authenticated sync, account, add-on and crawl APIs deliberately fail closed until a real D1 database is created, its actual ID is bound as DB, and migrations 0001 through 0006 are applied.
 - Email verification and password-reset delivery are not implemented. No email provider has been configured, so the current email/password account flow does not claim to verify mailbox ownership or provide recovery.
 - Add-ons currently mean the built-in Aeges features above. Arbitrary third-party browser extensions and an external add-on repository are not implemented; Android WebView does not provide the same extension runtime as desktop Chromium.
 - Search and threat-feed providers are external services. Availability, rate limits and their terms can vary; each provider is isolated so one failure does not invalidate every search.
