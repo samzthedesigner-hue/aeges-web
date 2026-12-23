@@ -33,13 +33,10 @@ async function getJson(url, timeout = 7000) {
 }
 const enc = encodeURIComponent;
 const providers = {
-  async searx(q, n) {
-    for (const host of ["https://searx.be", "https://search.sapti.me", "https://searx.tiekoetter.com"]) {
-      try {
-        const d = await getJson(host + "/search?q=" + enc(q) + "&format=json",2500);
-        return (d.results || []).slice(0,n).map(x => item(x.title,x.url,x.content,"searxng","web")).filter(Boolean);
-      } catch {}
-    }
+  async searx(q,n) {
+    const hosts=["https://searx.be","https://search.sapti.me","https://searx.tiekoetter.com"];
+    const attempts=await Promise.allSettled(hosts.map(host=>getJson(host+"/search?q="+enc(q)+"&format=json",2500)));
+    for(const attempt of attempts){if(attempt.status!=="fulfilled")continue;const results=(attempt.value.results||[]).slice(0,n).map(x=>item(x.title,x.url,x.content,"searxng","web")).filter(Boolean);if(results.length)return results;}
     return [];
   },
   async wikipedia(q,n) {
@@ -215,13 +212,9 @@ const providers = {
     return results;
   },
   async mastodon(q,n) {
-    for(const host of ["mastodon.social","mstdn.social","fosstodon.org"]){
-      try{
-        const d=await getJson("https://"+host+"/api/v2/search?q="+enc(q)+"&type=statuses&limit="+n);
-        const results=(d.statuses||[]).map(s=>item(s.account?.display_name||s.account?.username,s.url,clean(s.content),"mastodon","social",{username:s.account?.username,followers:s.account?.followers_count})).filter(Boolean);
-        if(results.length)return results;
-      }catch{}
-    }
+    const hosts=["mastodon.social","mstdn.social","fosstodon.org"];
+    const attempts=await Promise.allSettled(hosts.map(host=>getJson("https://"+host+"/api/v2/search?q="+enc(q)+"&type=statuses&limit="+n,2500)));
+    for(const attempt of attempts){if(attempt.status!=="fulfilled")continue;const results=(attempt.value.statuses||[]).map(s=>item(s.account?.display_name||s.account?.username,s.url,clean(s.content),"mastodon","social",{username:s.account?.username,followers:s.account?.followers_count})).filter(Boolean);if(results.length)return results;}
     return [];
   },
   async khanacademy(q,n) {
