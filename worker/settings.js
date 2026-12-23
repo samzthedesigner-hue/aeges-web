@@ -1,6 +1,6 @@
 import { requireSession } from "./auth.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
-const ALLOWED={search_category:new Set(["all","general","programming","academic","books","news","social","education"])};
+const ALLOWED={search_category:new Set(["all","general","programming","academic","books","news","social","education","images","videos"])};
 export async function handleSettings(request,env,path){
   if(!env.DB)return json({error:"Backend database is not configured."},503);
   const session=await requireSession(request,env);if(!session)return json({error:"Unauthenticated."},401);
