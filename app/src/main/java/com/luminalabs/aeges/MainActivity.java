@@ -132,6 +132,26 @@ public final class MainActivity extends Activity {
         });
         tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));refreshTabs();showHomePage(t);
     }
+    private void showHomePage(Tab tab){
+        Runnable fallback=()->renderHomePage(tab,null);
+        if(!BrowserApi.isSignedIn(this)){fallback.run();return;}
+        BrowserApi.get(this,"/api/v1/bookmarks",(data,error)->{
+            if(error!=null){fallback.run();return;}
+            renderHomePage(tab,data.optJSONArray("items"));
+        });
+    }
+    private void renderHomePage(Tab tab,org.json.JSONArray bookmarks){
+        StringBuilder html=new StringBuilder("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><style>body{margin:0;padding:28px 20px;background:#10131b;color:#e8edf5;font:16px sans-serif}main{max-width:900px;margin:auto}h1{font-size:34px;margin:18px 0 6px}.muted{color:#9aa8bd}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:22px 0}.tile{display:block;padding:18px 14px;background:#1b2230;border:1px solid #303b4e;border-radius:14px;color:#e8edf5;text-decoration:none;overflow-wrap:anywhere}.tile strong{display:block;margin-bottom:5px}.section{margin-top:28px;font-size:18px}</style></head><body><main><h1>Aeges Browser</h1><p class='muted'>Search the web or enter an address in the bar above.</p><div class='section'>Quick access</div><div class='grid'>");
+        String[][] shortcuts={{"Google","https://www.google.com"},{"YouTube","https://www.youtube.com"},{"Wikipedia","https://www.wikipedia.org"},{"GitHub","https://github.com"},{"Reddit","https://www.reddit.com"},{"Hacker News","https://news.ycombinator.com"}};
+        for(String[] item:shortcuts)html.append("<a class='tile' href='").append(item[1]).append("'><strong>").append(item[0]).append("</strong><span class='muted'>").append(item[1].replace("https://","")).append("</span></a>");
+        if(bookmarks!=null&&bookmarks.length()>0){
+            html.append("</div><div class='section'>Your bookmarks</div><div class='grid'>");
+            for(int i=0;i<bookmarks.length()&&i<30;i++){org.json.JSONObject item=bookmarks.optJSONObject(i);if(item==null)continue;String url=item.optString("url");if(!url.startsWith("https://")&&!url.startsWith("http://"))continue;html.append("<a class='tile' href='").append(escapeHtml(url)).append("'><strong>").append(escapeHtml(item.optString("title",url))).append("</strong><span class='muted'>").append(escapeHtml(url)).append("</span></a>");}
+        }
+        html.append("</div></main></body></html>");
+        tab.homePage=true;tab.url="";tab.title="Aeges Browser";tab.loaded=true;
+        tab.view.loadDataWithBaseURL("https://aeges.home/",html.toString(),"text/html","UTF-8",null);
+    }
     private void refreshTabs(){
         tabsBar.removeAllViews();
         for(int i=0;i<tabs.size();i++){
