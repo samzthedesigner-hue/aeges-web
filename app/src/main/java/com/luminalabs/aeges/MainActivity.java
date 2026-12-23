@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
         LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER); actions.setPadding(4,4,4,4);
         Button add=button("+ Tab");add.setOnClickListener(v->newTab(false));
         Button privateBtn=button("Private");privateBtn.setOnClickListener(v->{Intent p=new Intent(this,PrivateBrowserActivity.class);startActivity(p);});
-        Button bookmark=button("☆");bookmark.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){db.bookmark(t.title,t.url);toast("Bookmarked");}});
+        Button bookmark=button("☆");bookmark.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){try{org.json.JSONObject body=new org.json.JSONObject();body.put("title",t.title);body.put("url",t.url);BrowserApi.post(this,"/api/v1/bookmarks",body,(data,error)->toast(error==null?"Bookmark synced":"Bookmark not synced: "+error));}catch(Exception e){toast("Unable to save bookmark");}}});
         Button crawl=button("Crawl");crawl.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){Intent i=new Intent(this,BrowserService.class).setAction(BrowserService.ACTION_CRAWL).putExtra("url",t.url);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);toast("Crawl started");}});
         Button menu=button("Menu");menu.setOnClickListener(v->showBrowserMenu());
         actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(crawl);actions.addView(menu);root.addView(actions);
@@ -65,7 +65,7 @@ public final class MainActivity extends Activity {
                 return super.shouldInterceptRequest(v,r);
             }
             @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.url=url;if(active==tabs.indexOf(t))address.setText(url);}
-            @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab)db.visit(t.title,url);if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
+            @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
         });
         t.view.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest request){request.deny();}
@@ -96,7 +96,7 @@ public final class MainActivity extends Activity {
 
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","Settings"};
+        String[] options={"Bookmarks","History","Downloads","Reading list","Settings","Aeges account"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
@@ -114,21 +114,41 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(table.replace('_',' ')).setItems(labels.toArray(new String[0]),(d,which)->{if(urls.get(which)!=null)navigate(urls.get(which));}).setNegativeButton("Close",null).show();
     }
     private void showHistory(){
-        Cursor cur=null;ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
-        try{cur=db.getReadableDatabase().query("history",new String[]{"title","url"},null,null,null,null,"visited_at DESC","100");while(cur.moveToNext()){String u=cur.getString(1);labels.add((cur.getString(0)==null?u:cur.getString(0))+"\\n"+u);urls.add(u);}}
-        finally{if(cur!=null)cur.close();}
-        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("History").setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setPositiveButton("Close",null);
-        b.setNeutralButton("Clear history",(d,w)->db.getWritableDatabase().delete("history",null,null));b.show();
+        BrowserApi.get(this,"/api/v1/history",(data,error)->{
+            if(error!=null){toast(error);return;}
+            org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
+            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\\n"+u);urls.add(u);}}
+            AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("History").setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setPositiveButton("Close",null);
+            b.setNeutralButton("Clear history",(d,w)->BrowserApi.delete(this,"/api/v1/history",(result,err)->toast(err==null?"History cleared":"Unable to clear history: "+err)));b.show();
+        });
     }
     private void showSettings(){
-        String[] opts={"Use desktop site","Clear browsing history","Clear browser cache"};
+        String[] opts={"Use desktop site","Clear browsing history","Clear browser cache","Cloudflare backend URL"};
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
             if(w==0){boolean desktop=getPreferences(0).getBoolean("desktop",false);desktop=!desktop;getPreferences(0).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
             else if(w==1){db.getWritableDatabase().delete("history",null,null);toast("History cleared");}
             else {for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
         }).show();
     }
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+
+    private void showBackendUrlDialog(){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("https://your-worker.workers.dev");input.setText(BrowserApi.baseUrl(this));
+        new AlertDialog.Builder(this).setTitle("Aeges Cloudflare backend").setMessage("Enter the HTTPS URL of your deployed Aeges Worker.").setView(input)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String value=input.getText().toString().trim();if(!value.isEmpty()&&!value.matches("(?i)^https://[^/]+/?$")){toast("Enter a valid HTTPS Worker origin.");return;}BrowserApi.setBaseUrl(this,value);toast("Backend URL saved.");}).show();
+    }
+    private void showAccount(){
+        if(BrowserApi.isSignedIn(this)){
+            new AlertDialog.Builder(this).setTitle("Aeges account").setMessage("You are signed in on this device.")
+                .setNegativeButton("Close",null).setPositiveButton("Sign out",(d,w)->BrowserApi.logout(this,(data,error)->toast(error==null?"Signed out":error))).show();return;
+        }
+        EditText email=new EditText(this);email.setSingleLine(true);email.setHint("Email address");email.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Password (12+ characters)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),0);form.addView(email);form.addView(password);
+        new AlertDialog.Builder(this).setTitle("Sign in to Aeges").setView(form).setNegativeButton("Cancel",null)
+            .setPositiveButton("Sign in",(d,w)->BrowserApi.login(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->toast(error==null?"Signed in to Aeges":error)))
+            .setNeutralButton("Create account",(d,w)->BrowserApi.register(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->toast(error==null?"Account created. Sign in to continue.":error))).show();
+    }
+\n    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1){viewport.removeView(t.view);tabs.remove(active);active=Math.max(0,active-1);viewport.addView(current().view);refreshTabs();}else super.onBackPressed();}
     @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
 }
