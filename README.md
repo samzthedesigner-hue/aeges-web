@@ -14,7 +14,7 @@ AI assistant functionality is excluded.
 
 ## Implemented backend capabilities
 
-- Thirty configured search adapters across general web, programming, academic papers, books, news and social sources, plus dedicated image and video search, with relevance ranking and duplicate URL removal.
+- Thirty-nine configured search adapters across general web, programming, academic papers, books, news and social sources, plus dedicated image and video search, with relevance ranking and duplicate URL removal.
 - Search autocomplete from Wikipedia and DuckDuckGo suggestion endpoints.
 - RSS news aggregation across general, technology, science, programming and academic feeds, with edge caching and trending-topic extraction.
 - Bounded same-origin URL crawling and topic crawling, robots.txt checks, content extraction and D1 indexing.
