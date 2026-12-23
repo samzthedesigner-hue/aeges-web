@@ -50,7 +50,7 @@ function closeTab(id) {
 }
 function navigate(raw, options = {}) {
   const tab = activeTab(); if (!tab) return;
-  const url = options.alreadyNormalised ? raw : normalizeAddress(raw);
+  const url = options.alreadyNormalised ? raw : normalizeAddress(raw, window.location.origin);
   if (!url) return;
   if (options.replace && tab.index >= 0) tab.entries[tab.index] = url;
   else {
