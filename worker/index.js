@@ -6,6 +6,7 @@ import { handleCrawl } from "./crawl.js";
 import { getAdBlockFilters } from "./adblock.js";
 import { checkUrlSafety } from "./security.js";
 import { handleAddons } from "./addons.js";
+import { handleSettings } from "./settings.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
@@ -29,6 +30,7 @@ export default {
     if (url.pathname.startsWith(API_PREFIX + "auth/")) return handleAuth(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "crawl" || url.pathname.startsWith(API_PREFIX + "crawl/")) return handleCrawl(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "addons" || url.pathname.startsWith(API_PREFIX + "addons/")) return handleAddons(request, env, url.pathname);
+    if (url.pathname === API_PREFIX + "settings") return handleSettings(request, env, url.pathname);
     if (["/api/v1/bookmarks","/api/v1/history","/api/v1/reading-list","/api/v1/devices"].some(p => url.pathname === p || url.pathname.startsWith(p + "/"))) return handleData(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "health" && (request.method === "GET" || request.method === "HEAD")) {
       return json({ ok: true, service: "aeges-browser-api", version: "0.3.0", timestamp: new Date().toISOString(), database: Boolean(env.DB) });
