@@ -1,3 +1,4 @@
+import { cacheHit, cacheMiss, cacheWrite } from "./cache_metrics.js";
 const FEEDS={
   general:[
     ["BBC News","https://feeds.bbci.co.uk/news/rss.xml"],
@@ -48,7 +49,7 @@ function parseFeed(xml,source,category){
 export async function getNews(category="all",limit=20,origin="https://aeges.invalid"){
   const cache=globalThis.caches?.default;
   const cacheKey=new Request(new URL("/__aeges-cache/news?category="+encodeURIComponent(category),origin));
-  if(cache){const hit=await cache.match(cacheKey);if(hit){const cached=await hit.json();return cached.slice(0,limit);}}
+  if(cache){const hit=await cache.match(cacheKey);if(hit){cacheHit(cacheKey.url);const cached=await hit.json();return cached.slice(0,limit);}cacheMiss();}else cacheMiss();
   const categories=category==="all"?Object.keys(FEEDS):[category];
   const selected=category==="all"
     ? categories.flatMap(c=>(FEEDS[c]||[]).slice(0,2).map(([source,url])=>({category:c,source,url})))
@@ -64,7 +65,7 @@ export async function getNews(category="all",limit=20,origin="https://aeges.inva
   const seen=new Set();
   const ordered=items.filter(x=>{const key=x.url.toLowerCase();if(seen.has(key))return false;seen.add(key);return true;})
     .sort((a,b)=>(Date.parse(b.published||"")||0)-(Date.parse(a.published||"")||0));
-  if(cache)await cache.put(cacheKey,new Response(JSON.stringify(ordered),{headers:{"content-type":"application/json","cache-control":"public, max-age=900"}}));
+  if(cache){await cache.put(cacheKey,new Response(JSON.stringify(ordered),{headers:{"content-type":"application/json","cache-control":"public, max-age=900"}}));cacheWrite(cacheKey.url);}
   return ordered.slice(0,limit);
 }
 export async function getTrending(origin="https://aeges.invalid"){
