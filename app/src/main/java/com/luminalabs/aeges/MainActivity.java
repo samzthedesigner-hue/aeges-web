@@ -226,9 +226,11 @@ public final class MainActivity extends Activity {
         else if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$"))url="https://"+q;
         else {
             if(BrowserApi.baseUrl(this).isEmpty()){url=fallbackSearchUrl(q);current().view.loadUrl(url);current().url=url;current().loaded=true;return;}
-            final String query=q;BrowserApi.search(this,query,(data,error)->{
-                if(error!=null){String fallback=fallbackSearchUrl(query);current().view.loadUrl(fallback);current().url=fallback;return;}
-                current().internalPage=true;current().homePage=false;current().internalAddress=query;current().url="";current().view.loadDataWithBaseURL("https://aeges.search/",searchHtml(data,query),"text/html","UTF-8",null);
+            final String query=q;final Tab target=current();BrowserApi.search(this,query,(data,error)->{
+                if(!tabs.contains(target))return;
+                if(error!=null){String fallback=fallbackSearchUrl(query);target.view.loadUrl(fallback);target.url=fallback;return;}
+                if(BrowserApi.isSignedIn(this)){try{org.json.JSONObject entry=new org.json.JSONObject();entry.put("query",query);entry.put("category",BrowserApi.searchCategory(this));BrowserApi.post(this,"/api/v1/search/history",entry,(saved,saveError)->{});}catch(Exception ignored){}}
+                target.internalPage=true;target.homePage=false;target.internalAddress=query;target.url="";target.view.loadDataWithBaseURL("https://aeges.search/",searchHtml(data,query),"text/html","UTF-8",null);
             });return;
         }
         current().view.loadUrl(url);current().url=url;
