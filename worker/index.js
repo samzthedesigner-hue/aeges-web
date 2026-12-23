@@ -1,4 +1,5 @@
 import { handleAuth } from "./auth.js";
+import { search, autocomplete } from "./search.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
@@ -21,15 +22,24 @@ export default {
     if (!sameOrigin(request, url)) return json({ error: "Cross-origin API requests are not allowed." }, 403);
     if (url.pathname.startsWith(API_PREFIX + "auth/")) return handleAuth(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "health" && (request.method === "GET" || request.method === "HEAD")) {
-      return json({ ok: true, service: "aeges-browser-api", version: "0.2.0", timestamp: new Date().toISOString(), database: Boolean(env.DB) });
+      return json({ ok: true, service: "aeges-browser-api", version: "0.3.0", timestamp: new Date().toISOString(), database: Boolean(env.DB) });
     }
     if (url.pathname === API_PREFIX + "search" && request.method === "GET") {
       const query = (url.searchParams.get("q") || "").trim();
+      const type = (url.searchParams.get("type") || "all").toLowerCase();
+      const limit = Number(url.searchParams.get("limit") || 20);
       if (!query) return json({ error: "A search query is required." }, 400);
-      if (query.length > 500) return json({ error: "Search query is too long." }, 413);
-      const destination = new URL("https://duckduckgo.com/");
-      destination.searchParams.set("q", query);
-      return Response.redirect(destination.href, 302);
+      if (query.length > 300) return json({ error: "Search query is too long." }, 413);
+      if (!["all","general","programming","academic","books","news","social","education"].includes(type)) return json({ error: "Unsupported search category." }, 400);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) return json({ error: "limit must be an integer from 1 to 50." }, 400);
+      const results = await search(query, type, limit);
+      return json({ query, type, count: results.length, results });
+    }
+    if (url.pathname === API_PREFIX + "autocomplete" && request.method === "GET") {
+      const query=(url.searchParams.get("q")||"").trim();
+      if(!query) return json({suggestions:[]});
+      if(query.length>200) return json({error:"Search query is too long."},413);
+      return json({query,suggestions:await autocomplete(query)});
     }
     return json({ error: "API route not found." }, 404);
   }
