@@ -45,6 +45,13 @@ public final class BrowserApi {
         JSONObject body=new JSONObject();try{body.put("email",email);body.put("password",password);}catch(Exception ignored){}
         request(c,"POST","/api/v1/auth/register",body,false,cb);
     }
+    public static void registerDevice(Context c,Callback cb){
+        String device=android.provider.Settings.Secure.getString(c.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);
+        if(device==null||device.length()<8)device=java.util.UUID.randomUUID().toString();
+        JSONObject body=new JSONObject();
+        try{body.put("id",device);body.put("label",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL);}catch(Exception ignored){}
+        request(c,"POST","/api/v1/devices",body,true,cb);
+    }
     public static void logout(Context c,Callback cb){request(c,"POST","/api/v1/auth/logout",new JSONObject(),true,(data,error)->{clearSession(c);cb.onComplete(data,error);});}
     public static void get(Context c,String path,Callback cb){request(c,"GET",path,null,true,cb);}
     public static void getPublic(Context c,String path,Callback cb){request(c,"GET",path,null,false,cb);}
