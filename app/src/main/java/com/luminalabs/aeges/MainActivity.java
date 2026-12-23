@@ -488,6 +488,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1)closeTab(active);else super.onBackPressed();}
+    @Override protected void onResume(){super.onResume();if(BrowserApi.isSignedIn(this)&&!BrowserApi.baseUrl(this).isEmpty())BrowserApi.registerDevice(this,(data,error)->{});}
     @Override protected void onPause(){saveTabs();super.onPause();}
     @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
 }
