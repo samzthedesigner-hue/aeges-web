@@ -1,0 +1,80 @@
+package com.luminalabs.aeges;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import javax.net.ssl.HttpsURLConnection;
+
+public final class BrowserApi {
+    public interface Callback { void onComplete(JSONObject data, String error); }
+    private static final String PREFS="aeges_api";
+    private static final ExecutorService IO=Executors.newFixedThreadPool(2);
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
+    private BrowserApi() {}
+    private static SharedPreferences prefs(Context c){return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE);}
+    public static String baseUrl(Context c){return prefs(c).getString("base_url","");}
+    public static void setBaseUrl(Context c,String value){prefs(c).edit().putString("base_url",value.trim().replaceAll("/+$","")).apply();}
+    private static String token(Context c){
+        String encoded=prefs(c).getString("token","");
+        if(encoded.isEmpty())return "";
+        try{return new String(VaultCrypto.decrypt(Base64.decode(encoded,Base64.NO_WRAP)),StandardCharsets.UTF_8);}
+        catch(Exception e){return "";}
+    }
+    private static void saveToken(Context c,String value){
+        try{byte[] encrypted=VaultCrypto.encrypt(value.getBytes(StandardCharsets.UTF_8));prefs(c).edit().putString("token",Base64.encodeToString(encrypted,Base64.NO_WRAP)).apply();}
+        catch(Exception ignored){}
+    }
+    public static boolean isSignedIn(Context c){return !token(c).isEmpty();}
+    public static void clearSession(Context c){prefs(c).edit().remove("token").apply();}
+    public static void login(Context c,String email,String password,Callback cb){
+        JSONObject body=new JSONObject();try{body.put("email",email);body.put("password",password);}catch(Exception ignored){}
+        request(c,"POST","/api/v1/auth/login",body,false,(data,error)->{
+            if(error==null){String t=data.optString("access_token","");if(!t.isEmpty())saveToken(c,t);else error="The server did not return a session token.";}
+            cb.onComplete(data,error);
+        });
+    }
+    public static void register(Context c,String email,String password,Callback cb){
+        JSONObject body=new JSONObject();try{body.put("email",email);body.put("password",password);}catch(Exception ignored){}
+        request(c,"POST","/api/v1/auth/register",body,false,cb);
+    }
+    public static void logout(Context c,Callback cb){request(c,"POST","/api/v1/auth/logout",new JSONObject(),true,(data,error)->{clearSession(c);cb.onComplete(data,error);});}
+    public static void get(Context c,String path,Callback cb){request(c,"GET",path,null,true,cb);}
+    public static void post(Context c,String path,JSONObject body,Callback cb){request(c,"POST",path,body,true,cb);}
+    public static void delete(Context c,String path,Callback cb){request(c,"DELETE",path,null,true,cb);}
+    private static void request(Context context,String method,String path,JSONObject body,boolean authenticated,Callback callback){
+        final Context app=context.getApplicationContext();
+        IO.execute(()->{
+            JSONObject result=null;String error=null;HttpsURLConnection connection=null;
+            try{
+                String base=baseUrl(app);
+                if(base.isEmpty())throw new IOException("Set your Aeges Cloudflare backend URL in Settings first.");
+                URL endpoint=new URL(base+path);
+                if(!"https".equalsIgnoreCase(endpoint.getProtocol()))throw new IOException("Aeges backend must use HTTPS.");
+                connection=(HttpsURLConnection)endpoint.openConnection();
+                connection.setRequestMethod(method);connection.setConnectTimeout(10000);connection.setReadTimeout(15000);
+                connection.setRequestProperty("Accept","application/json");
+                String access=authenticated?token(app):"";
+                if(authenticated&&access.isEmpty())throw new IOException("Sign in to your Aeges account first.");
+                if(!access.isEmpty())connection.setRequestProperty("Authorization","Bearer "+access);
+                if(body!=null){connection.setDoOutput(true);connection.setRequestProperty("Content-Type","application/json; charset=utf-8");try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}}
+                int status=connection.getResponseCode();
+                InputStream stream=status>=200&&status<400?connection.getInputStream():connection.getErrorStream();
+                StringBuilder text=new StringBuilder();
+                if(stream!=null)try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)text.append(line);}
+                result=text.length()==0?new JSONObject():new JSONObject(text.toString());
+                if(status<200||status>=300)error=result.optString("error","Aeges backend request failed ("+status+").");
+            }catch(Exception e){error=e.getMessage()==null?"Unable to reach Aeges backend.":e.getMessage();}
+            finally{if(connection!=null)connection.disconnect();}
+            JSONObject finalResult=result;String finalError=error;
+            MAIN.post(()->callback.onComplete(finalResult==null?new JSONObject():finalResult,finalError));
+        });
+    }
+}
