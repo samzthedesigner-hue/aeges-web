@@ -630,8 +630,8 @@ public final class MainActivity extends Activity {
             String origin=origins.get(w),permission=permissions.get(w),decision=decisions.get(w);
             new AlertDialog.Builder(this).setTitle(origin).setMessage(permission+" is currently "+decision+".")
                 .setNeutralButton("Reset",(x,y)->{db.clearPermissionDecision(origin,permission);showSitePermissions();})
-                .setNegativeButton("Block",(x,y)->{db.savePermissionDecision(origin,permission,"block");showSitePermissions();})
-                .setPositiveButton("Allow",(x,y)->{db.savePermissionDecision(origin,permission,"allow");showSitePermissions();}).show();
+                .setNegativeButton("Block",(x,y)->{db.setPermissionDecision(origin,permission,"block");showSitePermissions();})
+                .setPositiveButton("Allow",(x,y)->{db.setPermissionDecision(origin,permission,"allow");showSitePermissions();}).show();
         }).setNegativeButton("Close",null).create();
         dialog.show();
     }
