@@ -1,15 +1,16 @@
+import { cacheHit, cacheMiss, cacheWrite } from "./cache_metrics.js";
 const OPENPHISH="https://openphish.com/feed.txt";
 async function openPhishMatch(url,origin){
   const cache=globalThis.caches?.default;
   const key=new Request(new URL("/__aeges-cache/security/openphish-v1",origin));
   let text;
-  if(cache){const hit=await cache.match(key);if(hit)text=await hit.text();}
+  if(cache){const hit=await cache.match(key);if(hit){cacheHit(key.url);text=await hit.text();}else cacheMiss();}else cacheMiss();
   if(!text){
     const response=await fetch(OPENPHISH,{signal:AbortSignal.timeout(7000),headers:{"accept":"text/plain"}});
     if(!response.ok)throw new Error("Phishing feed unavailable.");
     text=await response.text();
     if(text.length>3000000)throw new Error("Phishing feed exceeded size limit.");
-    if(cache)await cache.put(key,new Response(text,{headers:{"content-type":"text/plain","cache-control":"public, max-age=1800"}}));
+    if(cache){await cache.put(key,new Response(text,{headers:{"content-type":"text/plain","cache-control":"public, max-age=1800"}}));cacheWrite(key.url);}
   }
   const candidate=url.href.replace(/\/$/,"").toLowerCase();
   const host=url.hostname.toLowerCase();
