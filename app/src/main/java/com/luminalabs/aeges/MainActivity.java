@@ -425,8 +425,7 @@ public final class MainActivity extends Activity {
                 String id=row.optString("id"),label=row.optString("label","Android device");
                 long seen=row.optLong("last_seen_at",0);
                 boolean current=id.equals(BrowserApi.deviceId(this));
-                labels.add(label+(current?" · This device":"")+"
-Last seen: "+(seen>0?new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(seen*1000L)):"Unknown"));
+                labels.add(label+(current?" · This device":"")+"\nLast seen: "+(seen>0?new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(seen*1000L)):"Unknown"));
                 ids.add(id);
             }
             if(labels.isEmpty()){toast("No registered devices.");return;}
