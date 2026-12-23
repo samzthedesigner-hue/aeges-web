@@ -38,7 +38,7 @@ All new endpoints use /api/v1. Legacy AEGIS /api/... aliases are retained where 
 - News: GET /news?category=...&limit=..., GET /news/trending; scheduled refresh every 15 minutes.
 - Add-ons: GET /addons/list, /addons/repository, POST /addons/install, /addons/uninstall, /addons/toggle, /addons/permissions, /addons/execute.
 - Device/relay: POST /register, /heartbeat, /disconnect, /relay/sync, GET /relay/status, /relay/pending, POST /relay/ack, /relay/clear.
-- Sync: POST /sync/push, GET /sync/pull, GET|PUT /preferences, GET|PUT /sessions.
+- Browser data: GET|POST|DELETE /bookmarks, GET|DELETE /history, GET|POST|DELETE /reading-list, POST /reading-list/read.\n- Sync: POST /sync/push, GET /sync/pull, GET|PUT /preferences, GET|PUT /sessions.
 - Privacy/security/cache: /privacy/incognito, /privacy/clear-data, /security/check-url, /cache/stats, admin-protected /cache/clear.
 
 Authenticated endpoints require Authorization: Bearer <session-token>. Passwords are salted and PBKDF2-hashed; session tokens are random and only their SHA-256 hashes are stored. Email verification/reset tokens are hashed in D1. Configure an EMAIL_DELIVERY Worker service binding if email delivery is required; the authentication database remains Aeges-owned. Without a delivery binding, tokens are queued but the email cannot be sent.
