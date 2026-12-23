@@ -133,8 +133,8 @@ public final class MainActivity extends Activity {
             req.addRequestHeader("User-Agent",ua);
             req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             req.setTitle(URLUtil.guessFileName(url,disposition,mime));req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);
-            ((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
-            android.content.ContentValues record=new android.content.ContentValues();record.put("title",reqTitle(url,disposition,mime));record.put("url",url);record.put("status","queued");record.put("created_at",System.currentTimeMillis());db.getWritableDatabase().insert("downloads",null,record);
+            long downloadId=((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
+            android.content.ContentValues record=new android.content.ContentValues();record.put("title",reqTitle(url,disposition,mime));record.put("url",url);record.put("status","queued");record.put("download_id",downloadId);record.put("created_at",System.currentTimeMillis());db.getWritableDatabase().insert("downloads",null,record);
             toast("Download queued");
         });
         tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));address.setText("");refreshTabs();if(!restoringTabs)showHomePage(t);
@@ -302,7 +302,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
-            else if(which==2)showSavedRows("downloads","title","url");
+            else if(which==2)showDownloads();
             else if(which==3)showSavedRows("reading_list","title","url");
             else if(which==4)saveCurrentToReadingList();
             else if(which==5)toggleReaderMode();
@@ -315,6 +315,50 @@ public final class MainActivity extends Activity {
             else if(which==12)showSettings();
             else showAccount();
         }).show();
+    }
+    private void showDownloads(){
+        Cursor cursor=null;ArrayList<String> labels=new ArrayList<>();ArrayList<Long> localIds=new ArrayList<>(),downloadIds=new ArrayList<>();ArrayList<Boolean> complete=new ArrayList<>();
+        android.app.DownloadManager manager=(android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE);
+        try{
+            cursor=db.getReadableDatabase().query("downloads",new String[]{"id","download_id","title","url"} ,null,null,null,null,"id DESC");
+            while(cursor.moveToNext()){
+                long localId=cursor.getLong(0),downloadId=cursor.isNull(1)?-1:cursor.getLong(1);
+                String title=cursor.getString(2),url=cursor.getString(3),status="Unknown";boolean done=false;int percent=-1;
+                if(downloadId>0){
+                    Cursor state=manager.query(new android.app.DownloadManager.Query().setFilterById(downloadId));
+                    if(state!=null){try{if(state.moveToFirst()){
+                        int statusValue=state.getInt(state.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS));
+                        long total=state.getLong(state.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                        long downloaded=state.getLong(state.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                        if(statusValue==android.app.DownloadManager.STATUS_SUCCESSFUL){status="Completed";done=true;percent=100;}
+                        else if(statusValue==android.app.DownloadManager.STATUS_FAILED)status="Failed";
+                        else if(statusValue==android.app.DownloadManager.STATUS_RUNNING)status="Downloading";
+                        else if(statusValue==android.app.DownloadManager.STATUS_PAUSED)status="Paused";
+                        else if(statusValue==android.app.DownloadManager.STATUS_PENDING)status="Queued";
+                        if(total>0&&!done)percent=(int)(downloaded*100/total);
+                        android.content.ContentValues update=new android.content.ContentValues();update.put("status",status);
+                        db.getWritableDatabase().update("downloads",update,"id=?",new String[]{String.valueOf(localId)});
+                    }}finally{state.close();}}
+                }
+                labels.add((title==null||title.isEmpty()?url:title)+"\n"+status+(percent>=0?" · "+percent+"%":""));
+                localIds.add(localId);downloadIds.add(downloadId);complete.add(done);
+            }
+        }catch(Exception e){toast("Unable to load downloads.");return;}finally{if(cursor!=null)cursor.close();}
+        if(labels.isEmpty()){new AlertDialog.Builder(this).setTitle("Downloads").setMessage("No downloads yet.").setPositiveButton("OK",null).show();return;}
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Downloads").setItems(labels.toArray(new String[0]),(d,w)->{
+            long id=downloadIds.get(w);if(id<=0||!complete.get(w)){toast("This download is not ready yet.");return;}
+            Uri uri=manager.getUriForDownloadedFile(id);if(uri==null){toast("Downloaded file is unavailable.");return;}
+            String mime=manager.getMimeTypeForDownloadedFile(id);try{Intent open=new Intent(Intent.ACTION_VIEW);open.setDataAndType(uri,mime==null?"*/*":mime);open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(open);}catch(Exception e){toast("No app can open this file.");}
+        }).setNegativeButton("Close",null).create();
+        dialog.setOnShowListener(shown->dialog.getListView().setOnItemLongClickListener((parent,view,position,itemId)->{
+            new AlertDialog.Builder(this).setMessage("Remove this download and its file?").setNegativeButton("Cancel",null)
+                .setPositiveButton("Remove",(d,w)->{
+                    long id=downloadIds.get(position);if(id>0)manager.remove(id);
+                    db.getWritableDatabase().delete("downloads","id=?",new String[]{String.valueOf(localIds.get(position))});
+                    dialog.dismiss();showDownloads();
+                }).show();return true;
+        }));
+        dialog.show();
     }
     private void showSavedRows(String table,String titleCol,String urlCol){
         if(table.equals("bookmarks")||table.equals("reading_list")){
