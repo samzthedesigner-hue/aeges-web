@@ -88,6 +88,9 @@ export async function handleData(request,env,path) {
   if(path.startsWith("/api/v1/devices/") && request.method==="DELETE") {
     const id=idFrom(path,"/api/v1/devices/");
     if(!id) return json({error:"Invalid device id."},400);
+    const device=await env.DB.prepare("SELECT id FROM devices WHERE id=? AND user_id=?").bind(id,session.user_id).first();
+    if(!device)return json({deleted:false});
+    await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id=? AND device_id=?").bind(session.user_id,id).run();
     const result=await env.DB.prepare("DELETE FROM devices WHERE id=? AND user_id=?").bind(id,session.user_id).run();
     return json({deleted:(result.meta?.changes||0)>0});
   }
