@@ -1,40 +1,58 @@
 # Aeges Browser
 
-Aeges is being built as an Android browser application with a native Android app shell and Chromium-based Android System WebView browsing engine. The web interface is a design/prototype surface only; it is not the primary browser runtime. An optional PWA may be retained as a companion interface, not as a replacement for the app.
+Aeges is an Android browser application with a native Android interface and Chromium-based Android System WebView rendering engine. The Android app is the browser; it visits public websites directly. Cloudflare is the Aeges backend that supports account, search, crawling, download, sync and browser-service features. The browser is not rendered remotely on Cloudflare.
 
-AI assistant functionality is intentionally excluded.
+AI features are intentionally excluded.
 
 ## Architecture
 
-- **Android app:** native application, Chromium-based WebView engine, tab management, navigation, permissions, downloads, private profiles, ad blocking, local browsing data, and user-controlled crawling.
-- **Local database:** SQLite on-device is the primary source for bookmarks, history, tabs, downloads, reading list, permissions, settings and crawl index. Password secrets are encrypted with an Android Keystore-backed AES-GCM key and must never be synced as plaintext.
-- **Cloudflare:** Worker server/API for account and device coordination, optional selected-data sync, crawl job coordination and future browser services.
-- **Cloudflare D1:** remote relational database for account metadata, devices, bookmarks, reading-list data, sync cursors and crawl metadata/index. Schema is in `migrations/0001_browser_core.sql`. It is not yet bound to the Worker: create the D1 database and bind its ID in `wrangler.jsonc` before enabling remote sync.
-- **PWA:** optional companion only; no requirement to use a website as the main browser.
+- **Android app:** native browser interface and rendering engine; tabs, navigation, website permissions, private profile, local web cache, native downloads and browser interactions.
+- **Cloudflare Worker:** Aeges API, authentication, search aggregation, crawler coordination, news, add-on catalogue/permissions, security checks, device relay and sync.
+- **Cloudflare D1:** authoritative backend database for users, sessions, devices, preferences, browser sync events, search cache, crawled pages and jobs, downloads, news, add-ons, relay operations, privacy state and threat-domain records.
+- **Cloudflare R2:** server-side file storage for downloads and other backend-owned files.
+- **Android SQLite:** client-side cache and local-only browser-engine state. It is not the authoritative cloud database. Passwords and session secrets must never be stored as plaintext or copied into shared browser sync records.
+- **PWA/web shell:** optional companion surface only; not the primary browser runtime.
 
-## Local development
+## Ported AEGIS capabilities
 
-Android build:
+The AEGIS Knowledge Engine feature set is being adapted to Cloudflare Workers and D1 rather than deploying its Flask/Python/Render implementation unchanged.
 
-```sh
-gradle :app:assembleDebug
-```
+- Meta-search categories: general, programming, academic, books, social, news and education; 30+ provider adapters; deduplication, relevance ranking, autocomplete, image/video search endpoints and search-source discovery.
+- Web crawling: robots.txt checks, bounded same-origin topic crawling, content and metadata extraction, link discovery, indexed storage and crawl-job status/search.
+- Downloads: server-managed download jobs, safe URL validation, R2 object storage, status metadata and file retrieval.
+- News: RSS/Atom feeds across general, technology, science, programming and academic categories; scheduled refresh every 15 minutes and trending feed.
+- Authentication: Aeges-owned email/password accounts, PBKDF2 password hashing, bearer sessions, logout/revocation, password change/reset and email-verification token workflows. No Supabase, Firebase, Google OAuth or external authentication database.
+- Add-ons: built-in/catalogue entries, search/sort/popularity/rating, install/uninstall/toggle and per-user permission grants. Executable extension code is delegated to the Android permission-controlled extension runtime; arbitrary server-side script evaluation is deliberately prohibited.
+- Privacy/security: per-device incognito state, data clearing, URL threat-list checks, request rate limiting and safe URL validation.
+- Android relay: persistent operation queue, device registration/heartbeat/disconnect, sync push/pull, session and preference sync.
+- Cache and lifecycle: D1-backed search cache metrics/clear operations, device heartbeats and server health. Render-specific self-pinging and sleep threads are not carried over: Cloudflare manages Worker instance lifecycle and scaling.
 
-Web prototype checks:
+## API
 
-```sh
-npm install
-npm run check
-```
+All new endpoints use /api/v1. Legacy AEGIS /api/... aliases are retained where applicable.
 
-## Build/deploy policy
+- Auth: POST /auth/register, /auth/login, /auth/logout, /auth/verify-email, /auth/password/change, /auth/password/reset/request, /auth/password/reset; GET /auth/me.
+- Search: GET /search?q=...&type=all|general|programming|academic|books|social|news|education&page=1&limit=20, /search/sources, /autocomplete?q=..., /search/images?q=..., /search/videos?q=....
+- Crawl: POST /crawl, POST /crawl/topic, GET /crawl/jobs, DELETE /crawl/jobs, GET /crawl/search?q=....
+- Downloads: POST /downloads, GET /downloads, GET /downloads/:id, GET /downloads/:id/file, POST /downloads/:id/cancel.
+- News: GET /news?category=...&limit=..., GET /news/trending; scheduled refresh every 15 minutes.
+- Add-ons: GET /addons/list, /addons/repository, POST /addons/install, /addons/uninstall, /addons/toggle, /addons/permissions, /addons/execute.
+- Device/relay: POST /register, /heartbeat, /disconnect, /relay/sync, GET /relay/status, /relay/pending, POST /relay/ack, /relay/clear.
+- Sync: POST /sync/push, GET /sync/pull, GET|PUT /preferences, GET|PUT /sessions.
+- Privacy/security/cache: /privacy/incognito, /privacy/clear-data, /security/check-url, /cache/stats, admin-protected /cache/clear.
 
-GitHub Actions runs source checks and an Android debug build. Cloudflare deployment is deliberately disabled while browser implementation and verification are in progress. Do not deploy the Worker or publish a testing APK until the browser acceptance checklist is complete.
+Authenticated endpoints require Authorization: Bearer <session-token>. Passwords are salted and PBKDF2-hashed; session tokens are random and only their SHA-256 hashes are stored. Email verification/reset tokens are hashed in D1. Configure an EMAIL_DELIVERY Worker service binding if email delivery is required; the authentication database remains Aeges-owned. Without a delivery binding, tokens are queued but the email cannot be sent.
 
-## Browser implementation status
+## Cloudflare provisioning
 
-The Android project foundation is present. Current native work includes WebView-based page rendering, basic multi-tab switching, address/search navigation, downloads through Android DownloadManager, a starter request-blocking list, local SQLite storage, an Android Keystore encryption utility, and a foreground user-initiated crawl service.
+Apply migrations/0001_browser_core.sql and migrations/0002_aegis_backend.sql to a D1 database. Bind it as DB. Create an R2 bucket and bind it as FILES. The D1/R2 binding examples are commented in wrangler.jsonc because a real D1 database ID and bucket must be provisioned in the target Cloudflare account. Do not insert fabricated resource IDs. Optional Worker bindings: EMAIL_DELIVERY (Aeges email delivery service), ADMIN_TOKEN (secret for administrative routes), and PUBLIC_APP_ORIGIN.
 
-This is not yet a complete browser. Remaining work includes robust private-profile isolation, complete tab/session restore, bookmarks/history/download manager UI, site permission controls, password manager integration and autofill, desktop/mobile site mode, tab groups and suspension, reading/offline mode, maintained filter-list updates and exceptions, deeper bounded crawling with full robots.txt parsing and controls, cloud authentication/sync APIs, D1 provisioning/binding, data export/import, accessibility/polish, and device/runtime testing.
+The Worker can serve the optional static companion UI, but ordinary website navigation remains direct from the Android browser to the destination website.
 
-The crawler must remain user-initiated, bounded, same-origin by default, rate-limited, and respectful of robots.txt. Do not turn it into an unrestricted crawler or proxy. The foreground service is for visible long-running user tasks, not silent background tracking.
+## Development and verification
+
+    npm install
+    npm run check
+    gradle --no-daemon :app:assembleDebug
+
+GitHub Actions runs source checks and Android builds. Cloudflare deployment remains disabled until backend bindings, Android integration, feature verification and browser acceptance testing are complete.

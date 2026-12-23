@@ -1,46 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker/index.js";
-
-const env = { ASSETS: { fetch: async () => new Response("asset") } };
-
-test("health endpoint reports service identity", async () => {
-  const response = await worker.fetch(new Request("https://browser.example/api/v1/health"), env);
-  const body = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(body.ok, true);
-  assert.equal(body.service, "browser-api");
-  assert.equal(response.headers.get("cache-control"), "no-store");
-});
-
-test("search endpoint redirects a bounded query to DuckDuckGo", async () => {
-  const response = await worker.fetch(new Request("https://browser.example/api/v1/search?q=hello%20world"), env);
-  assert.equal(response.status, 302);
-  assert.equal(new URL(response.headers.get("location")).hostname, "duckduckgo.com");
-  assert.equal(new URL(response.headers.get("location")).searchParams.get("q"), "hello world");
-});
-
-test("search endpoint rejects missing and oversized queries", async () => {
-  const missing = await worker.fetch(new Request("https://browser.example/api/v1/search"), env);
-  assert.equal(missing.status, 400);
-  const long = await worker.fetch(new Request("https://browser.example/api/v1/search?q=" + "x".repeat(501)), env);
-  assert.equal(long.status, 413);
-});
-
-test("API rejects cross-origin requests", async () => {
-  const response = await worker.fetch(new Request("https://browser.example/api/v1/health", {
-    headers: { Origin: "https://attacker.example" }
-  }), env);
-  assert.equal(response.status, 403);
-});
-
-test("unknown API routes return JSON 404", async () => {
-  const response = await worker.fetch(new Request("https://browser.example/api/v1/unknown"), env);
-  assert.equal(response.status, 404);
-});
-
-test("non-API requests are served as static assets", async () => {
-  const response = await worker.fetch(new Request("https://browser.example/"), env);
-  assert.equal(response.status, 200);
-  assert.equal(await response.text(), "asset");
-});
+const db={prepare(sql){return{sql,args:[],bind(...args){this.args=args;return this;},async run(){return{meta:{changes:1}};},async first(){if(this.sql.includes("SELECT request_count"))return{request_count:1};if(this.sql.includes("COUNT(*) AS count FROM auth_users"))return{count:0};if(this.sql.includes("COUNT(*) AS count FROM client_devices"))return{count:0};if(this.sql.includes("SELECT last_activity_at,total_requests"))return{last_activity_at:1,total_requests:1};return null;},async all(){return{results:[]};}};}};
+const env={DB:db,ASSETS:{fetch:async()=>new Response("asset")}};
+test("health endpoint reports Aeges backend identity",async()=>{const r=await worker.fetch(new Request("https://browser.example/api/v1/health"),env);const b=await r.json();assert.equal(r.status,200);assert.equal(b.status,"healthy");assert.equal(b.service,"aeges-browser-backend");assert.equal(r.headers.get("cache-control"),"no-store");});
+test("search rejects missing and oversized queries before provider calls",async()=>{const missing=await worker.fetch(new Request("https://browser.example/api/v1/search"),env);assert.equal(missing.status,400);const long=await worker.fetch(new Request("https://browser.example/api/v1/search?q="+ "x".repeat(301)),env);assert.equal(long.status,413);});
+test("search source catalogue exposes all AEGIS categories",async()=>{const r=await worker.fetch(new Request("https://browser.example/api/v1/search/sources"),env);const b=await r.json();assert.equal(r.status,200);for(const category of ["general","programming","academic","books","social","news","education"])assert.ok(Array.isArray(b.categories[category]));assert.ok(b.sources.length>=30);});
+test("API rejects cross-origin requests",async()=>{const r=await worker.fetch(new Request("https://browser.example/api/v1/health",{headers:{Origin:"https://attacker.example"}}),env);assert.equal(r.status,403);});
+test("unknown API routes return JSON 404",async()=>{const r=await worker.fetch(new Request("https://browser.example/api/v1/unknown"),env);assert.equal(r.status,404);});
+test("non-API requests are served as static assets",async()=>{const r=await worker.fetch(new Request("https://browser.example/"),env);assert.equal(r.status,200);assert.equal(await r.text(),"asset");});
