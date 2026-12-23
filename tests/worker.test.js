@@ -122,3 +122,17 @@ test("crawl endpoint refuses non-public URL targets", async () => {
   const response=await worker.fetch(new Request("https://browser.example/api/v1/crawl",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer test-token"},body:JSON.stringify({url:"http://127.0.0.1/admin"})}),{...env,DB:db});
   assert.equal(response.status,400);
 });
+
+test("ad-block endpoint returns validated domains from the filter source", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response("# test list\n0.0.0.0 ads.example tracker.example\n127.0.0.1 localhost\n");
+  try {
+    const response=await worker.fetch(new Request("https://browser.example/api/v1/adblock/filters"),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.ok(body.domains.includes("ads.example"));
+    assert.ok(body.domains.includes("tracker.example"));
+    assert.ok(!body.domains.includes("localhost"));
+    assert.ok(!body.domains.includes("0.0.0.0"));
+  } finally {globalThis.fetch=originalFetch;}
+});
