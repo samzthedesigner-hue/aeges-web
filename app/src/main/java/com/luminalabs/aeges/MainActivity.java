@@ -381,6 +381,11 @@ public final class MainActivity extends Activity {
             editor.apply();
             AdBlocker.setEnabled(getPreferences(0).getBoolean("addon_ad_blocker",true));
             for(Tab tab:tabs){tab.darkMode=getPreferences(0).getBoolean("addon_dark_mode",false);if(tab.loaded)applyDarkMode(tab,tab.darkMode);}
+            BrowserApi.get(this,"/api/v1/settings",(settingsData,settingsError)->{
+                if(settingsError!=null)return;
+                org.json.JSONObject settings=settingsData.optJSONObject("settings");
+                if(settings!=null){String category=settings.optString("search_category","all");BrowserApi.setSearchCategory(this,category);}
+            });
         });
     }
     private void showAddons(){
@@ -408,7 +413,7 @@ public final class MainActivity extends Activity {
         String[] values={"all","general","programming","academic","books","news","social","education"};
         int selected=0;for(int i=0;i<values.length;i++)if(values[i].equals(BrowserApi.searchCategory(this)))selected=i;
         new AlertDialog.Builder(this).setTitle("Search category").setSingleChoiceItems(categories,selected,(dialog,which)->{
-            BrowserApi.setSearchCategory(this,values[which]);dialog.dismiss();toast("Search category: "+categories[which]);
+            BrowserApi.setSearchCategory(this,values[which]);BrowserApi.putSetting(this,"search_category",values[which],(result,error)->{if(error!=null)toast("Search category saved locally; cloud sync failed.");});dialog.dismiss();toast("Search category: "+categories[which]);
         }).setNegativeButton("Close",null).show();
     }
     private void showBackendUrlDialog(){
