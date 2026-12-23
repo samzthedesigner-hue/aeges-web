@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
     private final Runnable heartbeatTask=new Runnable(){@Override public void run(){if(api!=null&&api.isSignedIn())api.heartbeat();heartbeatHandler.postDelayed(this,30000);}};
     private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab; }
     @Override public void onCreate(Bundle b) {
-        super.onCreate(b); db=new BrowserDb(this); api=new AegesApiClient(this); buildUi(); newTab(false); heartbeatHandler.postDelayed(heartbeatTask,30000);
+        super.onCreate(b); db=new BrowserDb(this); api=new AegesApiClient(this); buildUi(); restoreTabs(); heartbeatHandler.postDelayed(heartbeatTask,30000);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7);
     }
@@ -58,6 +58,13 @@ public final class MainActivity extends Activity {
     }
     private Button button(String text){Button b=new Button(this);b.setText(text);b.setTextSize(12);b.setAllCaps(false);return b;}
     private int dp(int x){return (int)(x*getResources().getDisplayMetrics().density);}
+    private void restoreTabs(){
+        Cursor saved=db.getSavedTabs();ArrayList<String> urls=new ArrayList<>(),titles=new ArrayList<>();int selected=0;
+        try{while(saved.moveToNext()){urls.add(saved.getString(0));titles.add(saved.getString(1));if(saved.getInt(3)==1)selected=urls.size()-1;}}finally{saved.close();}
+        if(urls.isEmpty()){newTab(false);return;}
+        for(int i=0;i<urls.size();i++){newTab(false);current().title=titles.get(i);current().url=urls.get(i);current().view.loadUrl(urls.get(i));}
+        active=Math.min(selected,tabs.size()-1);viewport.removeAllViews();viewport.addView(current().view,new FrameLayout.LayoutParams(-1,-1));address.setText(current().url);refreshTabs();
+    }
     private Tab current(){return tabs.isEmpty()?null:tabs.get(active);}
     private void newTab(boolean priv){
         Tab t=new Tab();t.privateTab=priv;t.view=new WebView(this);
@@ -221,5 +228,12 @@ public final class MainActivity extends Activity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1){viewport.removeView(t.view);tabs.remove(active);active=Math.max(0,active-1);viewport.addView(current().view);refreshTabs();}else super.onBackPressed();}
+    @Override protected void onPause(){
+        super.onPause();
+        ArrayList<String> urls=new ArrayList<>(),titles=new ArrayList<>();
+        for(Tab tab:tabs){urls.add(tab.url==null?"":tab.url);titles.add(tab.title==null?"New tab":tab.title);}
+        db.saveTabs(urls,titles,active);
+        if(api!=null&&api.isSignedIn())try{org.json.JSONArray rows=new org.json.JSONArray();for(int i=0;i<urls.size();i++)rows.put(new org.json.JSONObject().put("url",urls.get(i)).put("title",titles.get(i)));api.saveSession(rows,active);}catch(Exception ignored){}
+    }
     @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();heartbeatHandler.removeCallbacks(heartbeatTask);api.disconnect();db.close();api.close();super.onDestroy();}
 }

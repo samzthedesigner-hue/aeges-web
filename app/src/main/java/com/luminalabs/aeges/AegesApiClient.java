@@ -35,7 +35,7 @@ public final class AegesApiClient {
     public String getDeviceId(){return deviceId;}
     public void setBackendUrl(String value){String v=value==null?"":value.trim();if(!v.isEmpty()){if(!v.startsWith("https://"))throw new IllegalArgumentException("Use the HTTPS Cloudflare Worker URL.");while(v.endsWith("/"))v=v.substring(0,v.length()-1);}prefs.edit().putString("backend_url",v).apply();}
     public void saveToken(String token) throws Exception {
-        if(token==null||token.isEmpty()){prefs.edit().remove("session_token").apply();return;}
+        if(token==null||token.isEmpty()){prefs.edit().remove("session_token").remove("user_id").apply();return;}
         byte[] encrypted=VaultCrypto.encrypt(token.getBytes(StandardCharsets.UTF_8));
         prefs.edit().putString("session_token",Base64.encodeToString(encrypted,Base64.NO_WRAP)).apply();
         java.util.Arrays.fill(encrypted,(byte)0);
@@ -63,7 +63,7 @@ public final class AegesApiClient {
     }
     public void login(String email,String password,Callback cb){
         try{JSONObject b=new JSONObject().put("email",email).put("password",password).put("deviceId",deviceId);
-            request("POST","/api/v1/auth/login",b,(data,error)->{String authError=error;if(authError==null)try{saveToken(data.optString("token"));registerDevice();}catch(Exception e){authError=e.getMessage();}if(cb!=null)cb.complete(data,authError);});
+            request("POST","/api/v1/auth/login",b,(data,error)->{String authError=error;if(authError==null)try{saveToken(data.optString("token"));prefs.edit().putString("user_id",data.optJSONObject("user").optString("id")).apply();registerDevice();}catch(Exception e){authError=e.getMessage();}if(cb!=null)cb.complete(data,authError);});
         }catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}
     }
     public void register(String email,String password,Callback cb){try{request("POST","/api/v1/auth/register",new JSONObject().put("email",email).put("password",password),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
@@ -85,5 +85,6 @@ public final class AegesApiClient {
     public void toggleAddon(String addonId,boolean enabled,Callback cb){try{request("POST","/api/v1/addons/toggle",new JSONObject().put("addonId",addonId).put("enabled",enabled),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void setAddonPermission(String addonId,String permission,boolean granted,Callback cb){try{request("POST","/api/v1/addons/permissions",new JSONObject().put("addonId",addonId).put("permission",permission).put("granted",granted),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void installAddon(String addonId,Callback cb){try{request("POST","/api/v1/addons/install",new JSONObject().put("addonId",addonId),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void saveSession(org.json.JSONArray tabs,int active){if(!isSignedIn())return;try{org.json.JSONObject state=new org.json.JSONObject().put("tabs",tabs).put("active",active);String uid=prefs.getString("user_id","");String sid=deviceId+"-"+uid;request("PUT","/api/v1/sessions",new JSONObject().put("id",sid).put("deviceId",deviceId).put("label","Aeges Android").put("state",state),null);}catch(Exception ignored){}}
     public void close(){io.shutdownNow();}
 }
