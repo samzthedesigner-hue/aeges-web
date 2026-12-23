@@ -534,7 +534,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void showSettings(){
-        String[] opts={"Use desktop site","Search category","Clear browsing history","Clear browser cache","Clear cookies and site data","Cloudflare backend URL","Clear site permissions","Update ad-block filters","Cloudflare cache statistics","Clear Cloudflare cache"};
+        String[] opts={"Use desktop site","Search category","Clear browsing history","Clear browser cache","Clear cookies and site data","Cloudflare backend URL","Manage site permissions","Update ad-block filters","Cloudflare cache statistics","Clear Cloudflare cache"};
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
             if(w==0){boolean desktop=getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("desktop",false);desktop=!desktop;getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
             else if(w==1)showSearchCategoryDialog();
@@ -542,7 +542,7 @@ public final class MainActivity extends Activity {
             else if(w==3){for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
             else if(w==4)clearCookiesAndSiteData();
             else if(w==5)showBackendUrlDialog();
-            else if(w==6){db.clearSitePermissions();toast("Saved site permissions cleared.");}
+            else if(w==6)showSitePermissions();
             else if(w==7)AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
             else if(w==8)showCacheStats();
             else clearEdgeCache();
@@ -617,6 +617,23 @@ public final class MainActivity extends Activity {
     private void clearEdgeCache(){
         new AlertDialog.Builder(this).setMessage("Clear Aeges-managed Cloudflare edge caches?").setNegativeButton("Cancel",null)
             .setPositiveButton("Clear",(d,w)->BrowserApi.post(this,"/api/v1/cache/clear",new org.json.JSONObject(),(data,error)->toast(error==null?"Aeges edge caches cleared.":error))).show();
+    }
+    private void showSitePermissions(){
+        Cursor cursor=db.getSitePermissions();ArrayList<String> labels=new ArrayList<>(),origins=new ArrayList<>(),permissions=new ArrayList<>(),decisions=new ArrayList<>();
+        try{while(cursor.moveToNext()){
+            String origin=cursor.getString(0),permission=cursor.getString(1),decision=cursor.getString(2);
+            labels.add(origin+"\n"+permission.substring(permission.lastIndexOf(".")+1)+" · "+decision);
+            origins.add(origin);permissions.add(permission);decisions.add(decision);
+        }}finally{cursor.close();}
+        if(labels.isEmpty()){new AlertDialog.Builder(this).setTitle("Site permissions").setMessage("No saved site permissions.").setPositiveButton("OK",null).show();return;}
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Site permissions").setItems(labels.toArray(new String[0]),(d,w)->{
+            String origin=origins.get(w),permission=permissions.get(w),decision=decisions.get(w);
+            new AlertDialog.Builder(this).setTitle(origin).setMessage(permission+" is currently "+decision+".")
+                .setNeutralButton("Reset",(x,y)->{db.clearPermissionDecision(origin,permission);showSitePermissions();})
+                .setNegativeButton("Block",(x,y)->{db.savePermissionDecision(origin,permission,"block");showSitePermissions();})
+                .setPositiveButton("Allow",(x,y)->{db.savePermissionDecision(origin,permission,"allow");showSitePermissions();}).show();
+        }).setNegativeButton("Close",null).create();
+        dialog.show();
     }
     private void showSearchCategoryDialog(){
         String[] categories={"All","General","Programming","Academic","Books","News","Social","Education","Images","Videos"};
