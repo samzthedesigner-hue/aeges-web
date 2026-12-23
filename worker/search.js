@@ -151,7 +151,7 @@ function scoreResult(result, query) {
   return (titleHits*3+bodyHits)+(result.metadata?.score||0)*0.001;
 }
 export async function search(query, type="all", limit=20) {
-  const selected=SOURCES[type]||SOURCES.general;
+  const selected=type==="all"?Object.keys(providers):(SOURCES[type]||SOURCES.general);
   const perSource=Math.min(10,Math.max(3,limit));
   const settled=await Promise.allSettled(selected.map(name=>providers[name](query,perSource)));
   const combined=[];
