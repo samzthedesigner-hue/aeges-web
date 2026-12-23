@@ -244,3 +244,21 @@ test("removing a registered device revokes its account sessions", async () => {
   assert.equal(body.deleted,true);
   assert.ok(calls.some(call=>call.sql.includes("DELETE FROM auth_sessions")&&call.sql.includes("device_id")));
 });
+
+test("ported AEGIS general search adapters parse DuckDuckGo and Mojeek results", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async(input)=>{
+    const url=new URL(String(input));
+    if(url.hostname==="html.duckduckgo.com")return new Response('<div class="result"><a class="result__a" href="https://example.com/ddg">DuckDuckGo sample</a><a class="result__snippet">Search snippet</a></div>');
+    if(url.hostname==="www.mojeek.com")return new Response('<ul><li class="result"><h2><a href="https://example.com/mojeek">Mojeek sample</a></h2><p class="s">Mojeek snippet</p></li></ul>');
+    if(url.hostname==="searx.be"||url.hostname==="search.sapti.me"||url.hostname==="searx.tiekoetter.com")return Response.json({results:[]});
+    return Response.json({});
+  };
+  try{
+    const response=await worker.fetch(new Request("https://browser.example/api/v1/search?q=sample&type=general&limit=20"),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.ok(body.results.some(x=>x.source==="duckduckgo"));
+    assert.ok(body.results.some(x=>x.source==="mojeek"));
+  }finally{globalThis.fetch=originalFetch;}
+});
