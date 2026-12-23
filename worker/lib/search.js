@@ -83,7 +83,8 @@ export async function searchRoutes(request,env,path) {
  const combined=settled.flatMap(x=>x.status==="fulfilled"?x.value:[]).filter(x=>x?.url?.startsWith("http"));
  const unique=[...new Map(combined.map(x=>[x.url,x])).values()],ranked=rank(unique,q),results=ranked.slice((page-1)*limit,page*limit);
  const response={query:q,type,page,limit,total:ranked.length,results,sourcesAttempted:sources.length,sourcesSucceeded:settled.filter(x=>x.status==="fulfilled").length,timestamp:new Date().toISOString()};
- await env.DB.prepare("INSERT OR REPLACE INTO search_cache(cache_key,response_json,expires_at,created_at) VALUES(?,?,?,?)").bind(key,JSON.stringify(response),now()+3600,now()).run();\n await env.DB.prepare("DELETE FROM search_cache WHERE cache_key NOT IN (SELECT cache_key FROM search_cache ORDER BY created_at DESC LIMIT 1000)").run();
+ await env.DB.prepare("INSERT OR REPLACE INTO search_cache(cache_key,response_json,expires_at,created_at) VALUES(?,?,?,?)").bind(key,JSON.stringify(response),now()+3600,now()).run();
+ await env.DB.prepare("DELETE FROM search_cache WHERE cache_key NOT IN (SELECT cache_key FROM search_cache ORDER BY created_at DESC LIMIT 1000)").run();
  return json(response);
 }
 export const searchSourceCatalog=()=>({categories:GROUPS,sources:all});
