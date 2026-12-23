@@ -20,6 +20,7 @@ public final class MainActivity extends Activity {
     private ArrayAdapter<String> suggestionsAdapter;
     private final Handler autocompleteHandler=new Handler(Looper.getMainLooper());
     private Runnable autocompleteTask;
+    private Runnable deviceHeartbeatTask;
     private FrameLayout viewport;
     private final ArrayList<Tab> tabs=new ArrayList<>();
     private int active=0;
@@ -637,7 +638,17 @@ public final class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1)closeTab(active);else super.onBackPressed();}
-    @Override protected void onResume(){super.onResume();if(BrowserApi.isSignedIn(this)&&!BrowserApi.baseUrl(this).isEmpty())BrowserApi.registerDevice(this,(data,error)->{});}
-    @Override protected void onPause(){saveTabs();super.onPause();}
+    @Override protected void onResume(){
+        super.onResume();
+        if(BrowserApi.isSignedIn(this)&&!BrowserApi.baseUrl(this).isEmpty()){
+            BrowserApi.registerDevice(this,(data,error)->{});
+            if(deviceHeartbeatTask==null)deviceHeartbeatTask=()->{
+                if(!isFinishing()&&BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
+                autocompleteHandler.postDelayed(deviceHeartbeatTask,300000);
+            };
+            autocompleteHandler.removeCallbacks(deviceHeartbeatTask);autocompleteHandler.postDelayed(deviceHeartbeatTask,300000);
+        }
+    }
+    @Override protected void onPause(){if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);saveTabs();super.onPause();}
     @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
 }
