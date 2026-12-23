@@ -118,10 +118,20 @@ public final class MainActivity extends Activity {
             else if(which==1)showHistory();
             else if(which==2)showSavedRows("downloads","title","url");
             else if(which==3)showSavedRows("reading_list","title","url");
-            else showSettings();
+            else if(which==4)showSettings();\n            else showAccount();
         }).show();
     }
     private void showSavedRows(String table,String titleCol,String urlCol){
+        if(table.equals("bookmarks")||table.equals("reading_list")){
+            String path=table.equals("bookmarks")?"/api/v1/bookmarks":"/api/v1/reading-list";
+            BrowserApi.get(this,path,(data,error)->{
+                if(error!=null){toast(error);return;}
+                org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
+                if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\\n"+u);urls.add(u);}}
+                if(labels.isEmpty()){new AlertDialog.Builder(this).setMessage("Nothing saved here yet.").setPositiveButton("OK",null).show();return;}
+                new AlertDialog.Builder(this).setTitle(table.replace('_',' ')).setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setNegativeButton("Close",null).show();
+            });return;
+        }
         Cursor cur=null;ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
         try{cur=db.getReadableDatabase().query(table,new String[]{titleCol,urlCol},null,null,null,null,"id DESC","100");
             while(cur.moveToNext()){String title=cur.getString(0),url=cur.getString(1);labels.add((title==null||title.isEmpty()?url:title)+"\\n"+url);urls.add(url);}
@@ -142,8 +152,9 @@ public final class MainActivity extends Activity {
         String[] opts={"Use desktop site","Clear browsing history","Clear browser cache","Cloudflare backend URL"};
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
             if(w==0){boolean desktop=getPreferences(0).getBoolean("desktop",false);desktop=!desktop;getPreferences(0).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
-            else if(w==1){db.getWritableDatabase().delete("history",null,null);toast("History cleared");}
-            else {for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
+            else if(w==1){BrowserApi.delete(this,"/api/v1/history",(data,error)->toast(error==null?"History cleared":error));}
+            else if(w==2){for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
+            else showBackendUrlDialog();
         }).show();
     }
 
