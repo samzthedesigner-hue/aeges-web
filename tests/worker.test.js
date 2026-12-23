@@ -119,6 +119,6 @@ test("crawl endpoint rejects missing database and unauthenticated callers", asyn
 
 test("crawl endpoint refuses non-public URL targets", async () => {
   const db={prepare:()=>({bind:()=>({first:async()=>({session_id:"s",user_id:"u",email:"person@example.com"})})})};
-  const response=await worker.fetch(new Request("https://browser.example/api/v1/crawl",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"http://127.0.0.1/admin"})}),{...env,DB:db});
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/crawl",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer test-token"},body:JSON.stringify({url:"http://127.0.0.1/admin"})}),{...env,DB:db});
   assert.equal(response.status,400);
 });
