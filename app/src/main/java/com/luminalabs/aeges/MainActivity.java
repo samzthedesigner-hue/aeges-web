@@ -100,7 +100,7 @@ public final class MainActivity extends Activity {
         current().view.loadUrl(url);current().url=url;
     }
     private String escapeHtml(String value){
-        if(value==null)return "";return value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\\\"","&quot;").replace("'","&#39;");
+        if(value==null)return "";return value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");
     }
     private String searchHtml(org.json.JSONObject data,String query){
         StringBuilder html=new StringBuilder("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><style>body{font:16px sans-serif;background:#10131b;color:#e8edf5;margin:0;padding:18px}h1{font-size:22px}article{padding:14px 0;border-bottom:1px solid #303746}a{color:#8ab4ff;font-size:18px;text-decoration:none}.url{color:#91a0b5;font-size:12px;word-break:break-all}.snippet{color:#c1cad7;line-height:1.45}</style></head><body><h1>Aeges search</h1><p>Results for <b>").append(escapeHtml(query)).append("</b></p>");
