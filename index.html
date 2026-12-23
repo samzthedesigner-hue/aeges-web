@@ -1,176 +1,101 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AEGIS – Your AI Companion</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background: #0a0a12;
-            color: #00e5ff;
-            font-family: 'Segoe UI', system-ui, sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .container { width: 100%; max-width: 650px; }
-        .header { text-align: center; margin-bottom: 20px; }
-        .title { font-size: 2.5rem; letter-spacing: 6px; font-weight: 300; }
-        .subtitle { font-size: 0.75rem; color: #0088aa; margin-top: 5px; text-transform: uppercase; letter-spacing: 3px; }
-        .waveform {
-            display: flex; align-items: flex-end; justify-content: center;
-            gap: 3px; height: 60px; margin: 15px 0;
-        }
-        .bar {
-            width: 5px; background: #00e5ff; border-radius: 3px;
-            transition: height 0.08s ease;
-        }
-        .chat-box {
-            background: #0d0d1a; border: 1px solid #00e5ff22;
-            border-radius: 12px; padding: 15px; min-height: 200px;
-            max-height: 400px; overflow-y: auto; margin-bottom: 15px;
-        }
-        .msg { margin-bottom: 12px; line-height: 1.5; }
-        .msg.user { color: #88ccff; }
-        .msg.aegis { color: #00e5ff; }
-        .input-row { display: flex; gap: 8px; }
-        #userInput {
-            flex: 1; padding: 14px; background: #0d0d1a;
-            border: 1px solid #00e5ff33; color: #00e5ff;
-            border-radius: 10px; outline: none; font-size: 1rem;
-        }
-        #userInput::placeholder { color: #004466; }
-        button {
-            padding: 14px 22px; background: #00e5ff15;
-            border: 1px solid #00e5ff44; color: #00e5ff;
-            border-radius: 10px; cursor: pointer; font-size: 1rem;
-            transition: background 0.2s;
-        }
-        button:hover { background: #00e5ff33; }
-        #status { text-align: center; font-size: 0.7rem; color: #0088aa; margin-top: 10px; }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10131b">
+  <meta name="description" content="A lightweight, privacy-conscious browser workspace.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%237c8cff'/%3E%3Cpath d='M10 32h44M32 4c12 12 12 44 0 56M32 4c-12 12-12 44 0 56' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+  <title>Browser</title>
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <div class="title">A E G I S</div>
-            <div class="subtitle">Autonomous Embedded General Intelligence System</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" id="homeButton" aria-label="Browser home">
+        <span class="brand-mark">◉</span><span>Browser</span>
+      </a>
+      <div class="window-actions">
+        <button class="icon-button" id="newTabButton" title="New tab" aria-label="New tab">＋</button>
+        <button class="icon-button" id="bookmarksButton" title="Bookmarks" aria-label="Bookmarks">☆</button>
+        <button class="icon-button" id="historyButton" title="History" aria-label="History">◷</button>
+        <button class="icon-button" id="downloadsButton" title="Downloads" aria-label="Downloads">↓</button>
+        <button class="icon-button" id="settingsButton" title="Settings" aria-label="Settings">⚙</button>
+      </div>
+    </header>
+
+    <section class="tab-strip" aria-label="Open tabs">
+      <div id="tabs" class="tabs"></div>
+      <button id="addTabButton" class="add-tab" title="New tab" aria-label="New tab">＋</button>
+    </section>
+
+    <nav class="toolbar" aria-label="Browser controls">
+      <div class="nav-controls">
+        <button class="icon-button" id="backButton" title="Back" aria-label="Back" disabled>←</button>
+        <button class="icon-button" id="forwardButton" title="Forward" aria-label="Forward" disabled>→</button>
+        <button class="icon-button" id="reloadButton" title="Reload" aria-label="Reload">↻</button>
+        <button class="icon-button" id="homeNavButton" title="Home" aria-label="Home">⌂</button>
+      </div>
+      <form id="addressForm" class="address-form">
+        <span class="address-icon" id="securityIcon">⌕</span>
+        <input id="addressInput" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="Search or enter website address" aria-label="Search or enter website address">
+        <button class="address-go" type="submit">Go</button>
+      </form>
+      <div class="toolbar-actions">
+        <button class="icon-button" id="bookmarkCurrentButton" title="Bookmark this page" aria-label="Bookmark this page">☆</button>
+        <button class="private-button" id="privateButton" aria-pressed="false">Private</button>
+      </div>
+    </nav>
+
+    <main class="workspace">
+      <section id="startPage" class="start-page">
+        <div class="start-content">
+          <div class="hero-mark">◉</div>
+          <p class="eyebrow">A calmer place to explore</p>
+          <h1>Where would you like to go?</h1>
+          <form id="homeSearchForm" class="home-search">
+            <span>⌕</span>
+            <input id="homeSearchInput" type="text" autocomplete="off" placeholder="Search the web or enter an address" aria-label="Search the web or enter an address">
+            <button type="submit">Search</button>
+          </form>
+          <div class="quick-section">
+            <div class="section-heading"><h2>Quick access</h2><button id="addShortcutButton" class="text-button">＋ Add</button></div>
+            <div id="quickLinks" class="quick-links"></div>
+          </div>
+          <p class="start-note">Your bookmarks and browsing history stay in this browser on this device.</p>
         </div>
-        <div class="waveform" id="waveform"></div>
-        <div class="chat-box" id="chatBox">
-            <div class="msg aegis">Hello. I am AEGIS. Ask me anything.</div>
+      </section>
+
+      <section id="pageView" class="page-view" hidden>
+        <div class="page-status" id="pageStatus">
+          <span class="status-dot"></span><span id="pageStatusText">Loading page…</span>
+          <button id="openExternalButton" class="open-external">Open full page ↗</button>
         </div>
-        <div class="input-row">
-            <input type="text" id="userInput" placeholder="Type your message..."
-                onkeydown="if(event.key==='Enter') sendMessage()">
-            <button onclick="sendMessage()">Send</button>
+        <iframe id="pageFrame" title="Website content" referrerpolicy="no-referrer" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+        <div id="frameHelp" class="frame-help" hidden>
+          <div class="help-card">
+            <span class="help-symbol">↗</span>
+            <h2>This site doesn't allow an embedded preview</h2>
+            <p>Some websites prevent other pages from displaying them inside an embedded frame. Open the site directly to continue.</p>
+            <button id="frameHelpOpenButton" class="primary-button">Open website</button>
+          </div>
         </div>
-        <div id="status">Online • Ready</div>
-    </div>
+      </section>
+    </main>
 
-    <script>
-        // ========== WAVEFORM ==========
-        const bars = [];
-        const waveform = document.getElementById('waveform');
-        for (let i = 0; i < 40; i++) {
-            const bar = document.createElement('div');
-            bar.className = 'bar';
-            bar.style.height = '8px';
-            waveform.appendChild(bar);
-            bars.push(bar);
-        }
-        let speaking = false;
-        function animateWave() {
-            bars.forEach((bar, i) => {
-                const h = speaking
-                    ? Math.random() * 50 + 6
-                    : 4 + Math.sin(Date.now() / 400 + i * 0.4) * 3;
-                bar.style.height = h + 'px';
-            });
-            requestAnimationFrame(animateWave);
-        }
-        animateWave();
+    <footer class="statusbar">
+      <span id="statusText">Ready</span><span id="privateStatus" hidden>Private session · data will not be saved</span>
+      <span class="status-right">Browser preview · No AI services connected</span>
+    </footer>
+  </div>
 
-        // ========== CHAT ==========
-        const chatBox = document.getElementById('chatBox');
-        const userInput = document.getElementById('userInput');
-        const statusEl = document.getElementById('status');
-
-        function addMessage(text, cls) {
-            const div = document.createElement('div');
-            div.className = 'msg ' + cls;
-            div.textContent = text;
-            chatBox.appendChild(div);
-            chatBox.scrollTop = chatBox.scrollHeight;
-        }
-
-        function speak(text) {
-            if ('speechSynthesis' in window) {
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'en-GB';
-                u.rate = 0.95;
-                u.onstart = () => { speaking = true; statusEl.textContent = 'Speaking...'; };
-                u.onend = () => { speaking = false; statusEl.textContent = 'Online • Ready'; };
-                speechSynthesis.speak(u);
-            }
-        }
-
-        async function sendMessage() {
-            const q = userInput.value.trim();
-            if (!q) return;
-            addMessage(q, 'user');
-            userInput.value = '';
-            statusEl.textContent = 'Thinking...';
-
-            try {
-                const res = await fetch(
-                    'https://api-inference.huggingface.co/models/microsoft/DialoGPT-medium',
-                    {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            inputs: q,
-                            parameters: { max_new_tokens: 80, temperature: 0.7 }
-                        })
-                    }
-                );
-
-                if (!res.ok) {
-                    const errText = await res.text();
-                    console.error('API Error:', errText);
-                    addMessage('Model is waking up. Please try again in a moment.', 'aegis');
-                    statusEl.textContent = 'Online • Ready';
-                    return;
-                }
-
-                const data = await res.json();
-                let reply = '';
-
-                if (Array.isArray(data) && data.length > 0) {
-                    if (typeof data[0] === 'string') {
-                        reply = data[0];
-                    } else if (data[0].generated_text) {
-                        reply = data[0].generated_text.trim();
-                    } else if (data[0].summary_text) {
-                        reply = data[0].summary_text.trim();
-                    }
-                }
-
-                if (!reply || reply.length < 2) {
-                    reply = 'Can you rephrase that? I want to give you the best answer.';
-                }
-
-                addMessage(reply, 'aegis');
-                speak(reply);
-                statusEl.textContent = 'Online • Ready';
-            } catch (e) {
-                addMessage('I am having trouble connecting. Please check your internet.', 'aegis');
-                statusEl.textContent = 'Offline';
-            }
-        }
-    </script>
+  <div id="panelBackdrop" class="backdrop" hidden></div>
+  <aside id="sidePanel" class="side-panel" aria-label="Browser panel" aria-hidden="true">
+    <div class="panel-header"><h2 id="panelTitle">Bookmarks</h2><button id="closePanelButton" class="icon-button" aria-label="Close panel">×</button></div>
+    <div id="panelContent" class="panel-content"></div>
+  </aside>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
