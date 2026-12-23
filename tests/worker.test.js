@@ -85,3 +85,20 @@ test("metasearch aggregates independent programming sources and tolerates failur
     assert.ok(body.results.some(x=>x.source==="hackernews"));
   } finally { globalThis.fetch=originalFetch; }
 });
+
+test("news endpoint aggregates allowlisted RSS feeds and validates categories", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async (input)=>{
+    const url=new URL(String(input));
+    if(url.hostname==="feeds.arstechnica.com") return new Response("<rss><channel><item><title>Technology update</title><link>https://news.example/one</link><description>Research and software</description><pubDate>Tue, 22 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>",{headers:{"content-type":"application/rss+xml"}});
+    return new Response("upstream unavailable",{status:503});
+  };
+  try {
+    const response=await worker.fetch(new Request("https://browser.example/api/v1/news?category=technology&limit=10"),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.count,1);
+    assert.equal(body.items[0].source,"Ars Technica");
+    assert.equal((await worker.fetch(new Request("https://browser.example/api/v1/news?category=unknown"),env)).status,400);
+  } finally {globalThis.fetch=originalFetch;}
+});
