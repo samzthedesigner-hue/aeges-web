@@ -135,7 +135,7 @@ public final class MainActivity extends Activity {
         }
         Cursor cur=null;ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
         try{cur=db.getReadableDatabase().query(table,new String[]{titleCol,urlCol},null,null,null,null,"id DESC","100");
-            while(cur.moveToNext()){String title=cur.getString(0),url=cur.getString(1);labels.add((title==null||title.isEmpty()?url:title)+"\\n"+url);urls.add(url);}
+            while(cur.moveToNext()){String title=cur.getString(0),url=cur.getString(1);labels.add((title==null||title.isEmpty()?url:title)+"\n"+url);urls.add(url);}
         }catch(Exception ignored){}finally{if(cur!=null)cur.close();}
         if(labels.isEmpty()){new AlertDialog.Builder(this).setMessage("Nothing saved here yet.").setPositiveButton("OK",null).show();return;}
         new AlertDialog.Builder(this).setTitle(table.replace('_',' ')).setItems(labels.toArray(new String[0]),(d,which)->{if(urls.get(which)!=null)navigate(urls.get(which));}).setNegativeButton("Close",null).show();
@@ -144,7 +144,7 @@ public final class MainActivity extends Activity {
         BrowserApi.get(this,"/api/v1/history",(data,error)->{
             if(error!=null){toast(error);return;}
             org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
-            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\\n"+u);urls.add(u);}}
+            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\n"+u);urls.add(u);}}
             AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("History").setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setPositiveButton("Close",null);
             b.setNeutralButton("Clear history",(d,w)->BrowserApi.delete(this,"/api/v1/history",(result,err)->toast(err==null?"History cleared":"Unable to clear history: "+err)));b.show();
         });
