@@ -57,6 +57,10 @@ public final class BrowserApi {
     public static void logout(Context c,Callback cb){request(c,"POST","/api/v1/auth/logout",new JSONObject(),true,(data,error)->{clearSession(c);cb.onComplete(data,error);});}
     public static void get(Context c,String path,Callback cb){request(c,"GET",path,null,true,cb);}
     public static void getPublic(Context c,String path,Callback cb){request(c,"GET",path,null,false,cb);}
+    public static void autocomplete(Context c,String query,Callback cb){
+        try{String encoded=java.net.URLEncoder.encode(query,"UTF-8");request(c,"GET","/api/v1/autocomplete?q="+encoded,null,false,cb);}
+        catch(Exception e){cb.onComplete(new JSONObject(),e.getMessage());}
+    }
     public static void search(Context c,String query,Callback cb){
         try{String encoded=java.net.URLEncoder.encode(query,"UTF-8");request(c,"GET","/api/v1/search?q="+encoded+"&type=all&limit=20",null,false,cb);}
         catch(Exception e){cb.onComplete(new JSONObject(),e.getMessage());}
