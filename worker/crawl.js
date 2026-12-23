@@ -41,7 +41,7 @@ async function fetchSameOrigin(url,origin){
   let current=new URL(url);
   for(let redirects=0;redirects<=3;redirects++){
     if(current.origin!==origin)throw new Error("Cross-origin redirect blocked.");
-    const response=await fetch(current,{redirect:"manual",headers:{"user-agent":"AegesCrawler/1.0 (+https://github.com/samzthedesigner-hue/aeges-web)","accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(5000)});
+    const response=await fetch(current,{redirect:"manual",headers:{"user-agent":"AegesCrawler/1.0 (+https://github.com/samzthedesigner-hue/aeges-web)","accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(3000)});
     if(response.status>=300&&response.status<400){
       const location=response.headers.get("location");if(!location)throw new Error("Invalid redirect.");
       current=new URL(location,current);continue;
@@ -64,7 +64,7 @@ export async function handleCrawl(request,env,path){
     await env.DB.prepare("INSERT INTO crawl_jobs(id,user_id,seed_url,status,pages_crawled,created_at) VALUES(?,?,?,'running',0,?)").bind(id,session.user_id,seed.href,now).run();
     let rules=()=>true;
     try{
-      const robots=await fetch(new URL("/robots.txt",seed.origin),{headers:{"user-agent":"AegesCrawler/1.0"},signal:AbortSignal.timeout(2500)});
+      const robots=await fetch(new URL("/robots.txt",seed.origin),{headers:{"user-agent":"AegesCrawler/1.0"},signal:AbortSignal.timeout(1500)});
       if(robots.ok)rules=robotsRules(await robots.text());
     }catch{}
     const queue=[{url:seed.href,depth:0}],seen=new Set(),origin=seed.origin;
