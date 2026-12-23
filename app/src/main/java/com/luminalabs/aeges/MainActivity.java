@@ -135,6 +135,24 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Download to Aeges Cloud").setView(input).setPositiveButton("Start",(d,w)->api.startCloudDownload(input.getText().toString(),(data,error)->toast(error==null?"Cloud download queued: "+data.optString("downloadId"):"Cloud download failed: "+error))).setNegativeButton("Cancel",null).show();
     }
     private void showSecurityCheck(){Tab t=current();if(t==null||t.url.isEmpty()){toast("No website is open");return;}api.checkUrl(t.url,(data,error)->{if(error!=null)toast("Security check unavailable: "+error);else toast(data.optBoolean("safe",false)?"No threat match found (not a safety guarantee)":"Aeges reports this website as unsafe");});}
+    private void syncLocalDataToCloud(){
+        if(!api.isSignedIn())return;
+        org.json.JSONArray events=new org.json.JSONArray();
+        Cursor c=null;
+        try{
+            c=db.getReadableDatabase().query("bookmarks",new String[]{"title","url","folder","created_at"},null,null,null,null,"created_at DESC","100");
+            while(c.moveToNext()){org.json.JSONObject p=new org.json.JSONObject().put("title",c.getString(0)).put("url",c.getString(1)).put("folder",c.getString(2));events.put(new org.json.JSONObject().put("type","bookmark").put("payload",p).put("createdAt",c.getLong(3)/1000));}
+        }catch(Exception ignored){}finally{if(c!=null)c.close();}
+        try{
+            c=db.getReadableDatabase().query("history",new String[]{"title","url","visited_at"},null,null,null,null,"visited_at DESC","100");
+            while(c.moveToNext()){org.json.JSONObject p=new org.json.JSONObject().put("title",c.getString(0)).put("url",c.getString(1));events.put(new org.json.JSONObject().put("type","history").put("payload",p).put("createdAt",c.getLong(2)/1000));}
+        }catch(Exception ignored){}finally{if(c!=null)c.close();}
+        try{
+            c=db.getReadableDatabase().query("reading_list",new String[]{"title","url","saved_at"},null,null,null,null,"saved_at DESC","100");
+            while(c.moveToNext()){org.json.JSONObject p=new org.json.JSONObject().put("title",c.getString(0)).put("url",c.getString(1));events.put(new org.json.JSONObject().put("type","reading_list").put("payload",p).put("createdAt",c.getLong(2)/1000));}
+        }catch(Exception ignored){}finally{if(c!=null)c.close();}
+        api.pushEvents(events,(data,error)->toast(error==null?"Local browser data synced to Aeges Cloudflare database":"Cloud sync incomplete: "+error));
+    }
     private void showBackendSettings(){
         EditText input=new EditText(this);input.setSingleLine(true);input.setText(api.getBackendUrl());input.setHint("https://your-worker.workers.dev");input.setTextColor(0xff111111);
         new AlertDialog.Builder(this).setTitle("Cloudflare backend URL").setMessage("Enter the HTTPS URL of the Aeges Worker.").setView(input).setPositiveButton("Save",(d,w)->{try{api.setBackendUrl(input.getText().toString());api.request("GET","/api/v1/health",null,(data,error)->toast(error==null?"Cloudflare backend connected":"Backend check failed: "+error));}catch(Exception e){toast(e.getMessage());}}).setNegativeButton("Cancel",null).show();
@@ -146,7 +164,7 @@ public final class MainActivity extends Activity {
         form.addView(email);form.addView(password);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(api.isSignedIn()?"Aeges account":"Sign in or create account").setView(form)
           .setPositiveButton("Sign in",null).setNegativeButton("Register",null).setNeutralButton(api.isSignedIn()?"Sign out":"Cancel",null).create();
-        dialog.setOnShowListener(v->{dialog.getButton(-1).setOnClickListener(x->{api.login(email.getText().toString(),password.getText().toString(),(data,error)->{if(error==null){toast("Signed in to Aeges");dialog.dismiss();}else toast("Sign-in failed: "+error);});});dialog.getButton(-2).setOnClickListener(x->{api.register(email.getText().toString(),password.getText().toString(),(data,error)->toast(error==null?"Account created. Email verification is pending.":"Registration failed: "+error));});dialog.getButton(-3).setOnClickListener(x->{if(api.isSignedIn())api.logout((data,error)->toast("Signed out"));dialog.dismiss();});});
+        dialog.setOnShowListener(v->{dialog.getButton(-1).setOnClickListener(x->{api.login(email.getText().toString(),password.getText().toString(),(data,error)->{if(error==null){toast("Signed in to Aeges");syncLocalDataToCloud();dialog.dismiss();}else toast("Sign-in failed: "+error);});});dialog.getButton(-2).setOnClickListener(x->{api.register(email.getText().toString(),password.getText().toString(),(data,error)->toast(error==null?"Account created. Email verification is pending.":"Registration failed: "+error));});dialog.getButton(-3).setOnClickListener(x->{if(api.isSignedIn())api.logout((data,error)->toast("Signed out"));dialog.dismiss();});});
         dialog.show();
     }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
