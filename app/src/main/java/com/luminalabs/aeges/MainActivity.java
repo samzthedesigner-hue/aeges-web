@@ -195,10 +195,10 @@ public final class MainActivity extends Activity {
         if(value==null)return "";return value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");
     }
     private String searchHtml(org.json.JSONObject data,String query){
-        StringBuilder html=new StringBuilder("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><style>body{font:16px sans-serif;background:#10131b;color:#e8edf5;margin:0;padding:18px}h1{font-size:22px}article{padding:14px 0;border-bottom:1px solid #303746}a{color:#8ab4ff;font-size:18px;text-decoration:none}.url{color:#91a0b5;font-size:12px;word-break:break-all}.snippet{color:#c1cad7;line-height:1.45}</style></head><body><h1>Aeges search</h1><p>Results for <b>").append(escapeHtml(query)).append("</b></p>");
+        StringBuilder html=new StringBuilder("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><style>body{font:16px sans-serif;background:#10131b;color:#e8edf5;margin:0;padding:18px}h1{font-size:22px}article{padding:14px 0;border-bottom:1px solid #303746}a{color:#8ab4ff;font-size:18px;text-decoration:none}.url{color:#91a0b5;font-size:12px;word-break:break-all}.snippet{color:#c1cad7;line-height:1.45}article img{max-width:100%;max-height:240px;object-fit:contain;display:block;margin:8px 0}</style></head><body><h1>Aeges search</h1><p>Results for <b>").append(escapeHtml(query)).append("</b></p>");
         org.json.JSONArray results=data.optJSONArray("results");
         if(results==null||results.length()==0)html.append("<p>No results returned. Try another search.</p>");
-        else for(int i=0;i<results.length();i++){org.json.JSONObject item=results.optJSONObject(i);if(item==null)continue;String link=item.optString("url");html.append("<article><a href='").append(escapeHtml(link)).append("'>").append(escapeHtml(item.optString("title"))).append("</a><p class='url'>").append(escapeHtml(item.optString("source"))).append(" · ").append(escapeHtml(link)).append("</p><p class='snippet'>").append(escapeHtml(item.optString("snippet"))).append("</p></article>");}
+        else for(int i=0;i<results.length();i++){org.json.JSONObject item=results.optJSONObject(i);if(item==null)continue;String link=item.optString("url");html.append("<article><a href='").append(escapeHtml(link)).append("'>").append(escapeHtml(item.optString("title"))).append("</a>");org.json.JSONObject metadata=item.optJSONObject("metadata");if(metadata!=null&&!metadata.isNull("image"))html.append("<img loading='lazy' src='").append(escapeHtml(metadata.optString("image"))).append("'>");html.append("<p class='url'>").append(escapeHtml(item.optString("source"))).append(" · ").append(escapeHtml(link)).append("</p><p class='snippet'>").append(escapeHtml(item.optString("snippet"))).append("</p></article>");}
         return html.append("</body></html>").toString();
     }
 
@@ -433,8 +433,8 @@ public final class MainActivity extends Activity {
         });
     }
     private void showSearchCategoryDialog(){
-        String[] categories={"All","General","Programming","Academic","Books","News","Social","Education"};
-        String[] values={"all","general","programming","academic","books","news","social","education"};
+        String[] categories={"All","General","Programming","Academic","Books","News","Social","Education","Images","Videos"};
+        String[] values={"all","general","programming","academic","books","news","social","education","images","videos"};
         int selected=0;for(int i=0;i<values.length;i++)if(values[i].equals(BrowserApi.searchCategory(this)))selected=i;
         new AlertDialog.Builder(this).setTitle("Search category").setSingleChoiceItems(categories,selected,(dialog,which)->{
             BrowserApi.setSearchCategory(this,values[which]);BrowserApi.putSetting(this,"search_category",values[which],(result,error)->{if(error!=null)toast("Search category saved locally; cloud sync failed.");});dialog.dismiss();toast("Search category: "+categories[which]);
