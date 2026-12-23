@@ -46,8 +46,13 @@ function parseFeed(xml,source,category){
   }).filter(Boolean);
 }
 export async function getNews(category="all",limit=20){
+  const cache=globalThis.caches?.default;
+  const cacheKey=new Request("https://aeges-cache.internal/news?category="+encodeURIComponent(category));
+  if(cache){const hit=await cache.match(cacheKey);if(hit){const cached=await hit.json();return cached.slice(0,limit);}}
   const categories=category==="all"?Object.keys(FEEDS):[category];
-  const selected=categories.flatMap(c=>(FEEDS[c]||[]).map(([source,url])=>({category:c,source,url}))).slice(0,8);
+  const selected=category==="all"
+    ? categories.flatMap(c=>(FEEDS[c]||[]).slice(0,2).map(([source,url])=>({category:c,source,url})))
+    : categories.flatMap(c=>(FEEDS[c]||[]).map(([source,url])=>({category:c,source,url})));
   const settled=await Promise.allSettled(selected.map(async feed=>{
     const response=await fetch(feed.url,{headers:{"user-agent":"AegesBrowser/0.3 (+https://github.com/samzthedesigner-hue/aeges-web)","accept":"application/rss+xml, application/atom+xml, application/xml, text/xml"},signal:AbortSignal.timeout(6000)});
     if(!response.ok)throw new Error("feed unavailable");
@@ -57,8 +62,10 @@ export async function getNews(category="all",limit=20){
   const items=[];
   for(const result of settled)if(result.status==="fulfilled")items.push(...result.value);
   const seen=new Set();
-  return items.filter(x=>{const key=x.url.toLowerCase();if(seen.has(key))return false;seen.add(key);return true;})
-    .sort((a,b)=>Date.parse(b.published||0)-Date.parse(a.published||0)).slice(0,limit);
+  const ordered=items.filter(x=>{const key=x.url.toLowerCase();if(seen.has(key))return false;seen.add(key);return true;})
+    .sort((a,b)=>(Date.parse(b.published||"")||0)-(Date.parse(a.published||"")||0));
+  if(cache)await cache.put(cacheKey,new Response(JSON.stringify(ordered),{headers:{"content-type":"application/json","cache-control":"public, max-age=900"}}));
+  return ordered.slice(0,limit);
 }
 export async function getTrending(){
   const items=await getNews("all",80),counts=new Map();
