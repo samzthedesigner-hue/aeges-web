@@ -94,6 +94,7 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 Uri uri=r.getUrl();String scheme=uri.getScheme()==null?"":uri.getScheme().toLowerCase(Locale.ROOT);
                 if(scheme.equals("http")||scheme.equals("https"))return false;
+                if(!r.hasGesture())return true;
                 try{
                     Intent external;
                     if(scheme.equals("intent"))external=Intent.parseUri(uri.toString(),Intent.URI_INTENT_SCHEME);
