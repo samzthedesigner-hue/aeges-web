@@ -45,9 +45,9 @@ function parseFeed(xml,source,category){
     return {title,url:link,snippet:summary,published,source,category};
   }).filter(Boolean);
 }
-export async function getNews(category="all",limit=20){
+export async function getNews(category="all",limit=20,origin="https://aeges.invalid"){
   const cache=globalThis.caches?.default;
-  const cacheKey=new Request("https://aeges-cache.internal/news?category="+encodeURIComponent(category));
+  const cacheKey=new Request(new URL("/__aeges-cache/news?category="+encodeURIComponent(category),origin));
   if(cache){const hit=await cache.match(cacheKey);if(hit){const cached=await hit.json();return cached.slice(0,limit);}}
   const categories=category==="all"?Object.keys(FEEDS):[category];
   const selected=category==="all"
