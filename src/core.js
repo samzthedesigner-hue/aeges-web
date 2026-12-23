@@ -4,7 +4,7 @@ export function makeId() {
 export function normalizeAddress(input) {
   const value = String(input ?? "").trim();
   if (!value) return null;
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) {
     try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.href : null; } catch { return null; }
   }
   if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/.*)?$/i.test(value) || /^[\w-]+(\.[\w-]+)+(\:\d+)?(\/.*)?$/.test(value)) {
