@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
         toolbar=new LinearLayout(this); toolbar.setPadding(8,8,8,8); toolbar.setGravity(Gravity.CENTER_VERTICAL);
         Button back=button("‹"); back.setOnClickListener(v->{if(current()!=null&&current().view.canGoBack())current().view.goBack();});
         Button forward=button("›"); forward.setOnClickListener(v->{if(current()!=null&&current().view.canGoForward())current().view.goForward();});
-        Button reload=button("↻"); reload.setOnClickListener(v->{if(api.isSignedIn())try{api.request("PUT","/api/v1/preferences",new org.json.JSONObject().put("preferences",new org.json.JSONObject().put("desktopSite",desktop)),null);}catch(Exception ignored){}if(current()!=null)current().view.reload();});
+        Button reload=button("↻"); reload.setOnClickListener(v->{if(current()!=null)current().view.reload();});
         address=new EditText(this); address.setSingleLine(true); address.setHint("Search or enter website"); address.setTextColor(-1); address.setHintTextColor(0xffaab3c2); address.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_GO||a==EditorInfo.IME_ACTION_DONE){navigate(address.getText().toString());((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);return true;}return false;});
@@ -237,7 +237,7 @@ public final class MainActivity extends Activity {
     private void showSettings(){
         String[] opts={"Use desktop site","Clear browsing history","Clear browser cache"};
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
-            if(w==0){boolean desktop=getPreferences(0).getBoolean("desktop",false);desktop=!desktop;getPreferences(0).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
+            if(w==0){boolean desktop=getPreferences(0).getBoolean("desktop",false);desktop=!desktop;getPreferences(0).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(api.isSignedIn())try{api.request("PUT","/api/v1/preferences",new org.json.JSONObject().put("preferences",new org.json.JSONObject().put("desktopSite",desktop)),null);}catch(Exception ignored){}if(current()!=null)current().view.reload();}
             else if(w==1){db.getWritableDatabase().delete("history",null,null);if(api.isSignedIn()){api.request("DELETE","/api/v1/history",null,null);try{api.request("POST","/api/v1/privacy/clear-data",new org.json.JSONObject().put("clientId",api.getDeviceId()),null);}catch(Exception ignored){}}toast("History cleared");}
             else {for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
         }).show();
