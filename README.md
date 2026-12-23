@@ -25,11 +25,11 @@ AI assistant functionality is excluded.
 
 ## Android browser capabilities
 
-- Chromium WebView rendering with multi-tab navigation and local tab-session restoration.
+- Chromium WebView rendering with an Aeges start page, quick links, synced bookmark shortcuts, multi-tab navigation and local tab-session restoration.
 - Private browsing in a separate WebView data-directory process.
 - Cloudflare-backed bookmarks, history, reading list and account/device operations.
-- Browser downloads through Android DownloadManager, including site cookies and user-agent headers.
-- Website camera, microphone and location permission prompts; website file uploads through Android's document picker.
+- Browser downloads through Android DownloadManager, including site cookies and user-agent headers, progress status, open and remove controls.
+- Per-site camera, microphone and location permission decisions; website file uploads through Android's document picker.
 - Built-in ad/tracker blocking, reader mode, dark mode and page screenshots.
 - Search category selection (including images and videos), autocomplete, news feed, URL safety checks, cache controls and built-in add-on management.
 
@@ -39,7 +39,8 @@ AI assistant functionality is excluded.
 - Email verification and password-reset delivery are not implemented. No email provider has been configured, so the current email/password account flow does not claim to verify mailbox ownership or provide recovery.
 - Add-ons currently mean the built-in Aeges features above. Arbitrary third-party browser extensions and an external add-on repository are not implemented; Android WebView does not provide the same extension runtime as desktop Chromium.
 - Search and threat-feed providers are external services. Availability, rate limits and their terms can vary; each provider is isolated so one failure does not invalidate every search.
-- Downloads use Android DownloadManager; a custom resumable download engine is not implemented.
+- Downloads use Android DownloadManager; Aeges does not yet provide its own pause/resume engine or full-page video extraction.
+- Cache counters are isolate-local diagnostics, not a global Cloudflare cache analytics service.
 - CI builds are not a substitute for testing on physical Android devices. Device-level verification remains outstanding.
 
 ## Development and verification
