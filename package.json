@@ -1,9 +1,14 @@
 {
   "name": "browser-web-shell",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "check": "node --check app.js && node --check src/core.js && node --test"
+    "check": "node --check app.js && node --check src/core.js && node --check worker/index.js && node --test",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
   }
 }
