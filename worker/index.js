@@ -21,7 +21,8 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if (!sameOrigin(request, url)) return json({ error: "Cross-origin API requests are not allowed." }, 403);
-    if (url.pathname.startsWith(API_PREFIX + "auth/")) return handleAuth(request, env, url.pathname);\n    if (["/api/v1/bookmarks","/api/v1/history","/api/v1/reading-list","/api/v1/devices"].some(p => url.pathname === p || url.pathname.startsWith(p + "/"))) return handleData(request, env, url.pathname);
+    if (url.pathname.startsWith(API_PREFIX + "auth/")) return handleAuth(request, env, url.pathname);
+    if (["/api/v1/bookmarks","/api/v1/history","/api/v1/reading-list","/api/v1/devices"].some(p => url.pathname === p || url.pathname.startsWith(p + "/"))) return handleData(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "health" && (request.method === "GET" || request.method === "HEAD")) {
       return json({ ok: true, service: "aeges-browser-api", version: "0.3.0", timestamp: new Date().toISOString(), database: Boolean(env.DB) });
     }
