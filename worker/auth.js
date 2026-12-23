@@ -97,6 +97,18 @@ export async function handleAuth(request, env, path) {
       .bind(crypto.randomUUID(),user.id,await digest(token),deviceId,now,now+SESSION_TTL_SECONDS).run();
     return json({ user: { id: user.id, email: user.email }, access_token: token, token_type: "Bearer", expires_in: SESSION_TTL_SECONDS });
   }
+  if(request.method==="POST"&&path==="/api/v1/auth/change-password"){
+    if(!await checkRateLimit(request,env,"password_change",5))return json({error:"Too many password-change attempts. Try again later."},429);
+    const session=await requireSession(request,env);if(!session)return json({error:"Unauthenticated."},401);
+    const body=await request.json().catch(()=>null),oldPassword=body?.old_password,newPassword=body?.new_password;
+    if(typeof oldPassword!=="string"||oldPassword.length>256||!validPassword(newPassword))return json({error:"Provide the current password and a new password of 12–256 characters."},400);
+    const user=await env.DB.prepare("SELECT password_hash,password_salt FROM users WHERE id=?").bind(session.user_id).first();
+    if(!user||await passwordHash(oldPassword,user.password_salt)!==user.password_hash)return json({error:"Current password is incorrect."},401);
+    const salt=b64url(crypto.getRandomValues(new Uint8Array(16))),hash=await passwordHash(newPassword,salt),now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("UPDATE users SET password_hash=?,password_salt=?,updated_at=? WHERE id=?").bind(hash,salt,now,session.user_id).run();
+    await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id=? AND id<>?").bind(session.user_id,session.session_id).run();
+    return json({ok:true,message:"Password changed. Other signed-in devices have been signed out."});
+  }
   if (request.method === "POST" && path === "/api/v1/auth/logout") {
     const session = await requireSession(request, env);
     if (!session) return json({ error: "Unauthenticated." }, 401);
