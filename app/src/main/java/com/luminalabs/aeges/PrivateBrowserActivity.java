@@ -14,6 +14,7 @@ public final class PrivateBrowserActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         if(Build.VERSION.SDK_INT>=28) WebView.setDataDirectorySuffix("aeges-private");
         super.onCreate(state);
+        AdBlocker.loadCache(this);AdBlocker.setEnabled(getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_ad_blocker",true));
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff171326);
         LinearLayout bar=new LinearLayout(this);bar.setPadding(6,6,6,6);
         Button back=new Button(this);back.setText("‹");back.setOnClickListener(v->{if(web.canGoBack())web.goBack();});
@@ -23,7 +24,12 @@ public final class PrivateBrowserActivity extends Activity {
         Button close=new Button(this);close.setText("Close private");close.setOnClickListener(v->finish());
         bar.addView(back);bar.addView(address,new LinearLayout.LayoutParams(0,dp(48),1));bar.addView(go);bar.addView(close);root.addView(bar);
         web=new WebView(this);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setAllowFileAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(true);s.setMediaPlaybackRequiresUserGesture(true);if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return false;}@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){if(AdBlocker.shouldBlock(r.getUrl().toString()))return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,r);}@Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap b){address.setText(u);}});
+        web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+            Uri uri=r.getUrl();String scheme=uri.getScheme()==null?"":uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+            if(scheme.equals("http")||scheme.equals("https"))return false;
+            try{startActivity(scheme.equals("intent")?android.content.Intent.parseUri(uri.toString(),android.content.Intent.URI_INTENT_SCHEME):new android.content.Intent(android.content.Intent.ACTION_VIEW,uri));}catch(Exception ignored){}
+            return true;
+        }@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){if(AdBlocker.shouldBlock(r.getUrl().toString()))return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,r);}@Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap b){address.setText(u);}});
         web.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest r){r.deny();}});
         web.setDownloadListener((u,ua,d,mime,len)->{DownloadManager.Request r=new DownloadManager.Request(Uri.parse(u));r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);r.setTitle(URLUtil.guessFileName(u,d,mime));((DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(r);});
         root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
