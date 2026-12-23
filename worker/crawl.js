@@ -60,7 +60,7 @@ export async function handleCrawl(request,env,path){
   if(path==="/api/v1/crawl/topic"&&request.method==="POST"){
     const body=await request.json().catch(()=>null),topic=typeof body?.topic==="string"?body.topic.trim():"";
     if(!topic||topic.length>200)return json({error:"Provide a topic of up to 200 characters."},400);
-    const maxPages=Math.max(1,Math.min(3,Number.isInteger(body?.max_pages)?body.max_pages:3));
+    const maxPages=Math.max(1,Math.min(2,Number.isInteger(body?.max_pages)?body.max_pages:2));
     const results=await search(topic,"all",maxPages*3);
     const seeds=[],seen=new Set();
     for(const result of results){const seed=safeSeed(result.url);if(seed&&!seen.has(seed.href)){seen.add(seed.href);seeds.push(seed.href);}if(seeds.length>=maxPages)break;}
