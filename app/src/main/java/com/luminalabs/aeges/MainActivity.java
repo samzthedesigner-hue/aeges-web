@@ -23,7 +23,7 @@ public final class MainActivity extends Activity {
     private BrowserDb db;
     private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab; }
     @Override public void onCreate(Bundle b) {
-        super.onCreate(b); db=new BrowserDb(this); buildUi(); newTab(false);
+        super.onCreate(b); db=new BrowserDb(this); buildUi(); newTab(false); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7);
     }
@@ -178,7 +178,7 @@ public final class MainActivity extends Activity {
     private void showBackendUrlDialog(){
         EditText input=new EditText(this);input.setSingleLine(true);input.setHint("https://your-worker.workers.dev");input.setText(BrowserApi.baseUrl(this));
         new AlertDialog.Builder(this).setTitle("Aeges Cloudflare backend").setMessage("Enter the HTTPS URL of your deployed Aeges Worker.").setView(input)
-            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String value=input.getText().toString().trim();if(!value.isEmpty()&&!value.matches("(?i)^https://[^/]+/?$")){toast("Enter a valid HTTPS Worker origin.");return;}BrowserApi.setBaseUrl(this,value);toast("Backend URL saved.");}).show();
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String value=input.getText().toString().trim();if(!value.isEmpty()&&!value.matches("(?i)^https://[^/]+/?$")){toast("Enter a valid HTTPS Worker origin.");return;}BrowserApi.setBaseUrl(this,value);if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});toast("Backend URL saved.");}).show();
     }
     private void showAccount(){
         if(BrowserApi.isSignedIn(this)){
@@ -189,7 +189,7 @@ public final class MainActivity extends Activity {
         EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Password (12+ characters)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),0);form.addView(email);form.addView(password);
         new AlertDialog.Builder(this).setTitle("Sign in to Aeges").setView(form).setNegativeButton("Cancel",null)
-            .setPositiveButton("Sign in",(d,w)->BrowserApi.login(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->toast(error==null?"Signed in to Aeges":error)))
+            .setPositiveButton("Sign in",(d,w)->BrowserApi.login(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->{if(error==null){BrowserApi.registerDevice(this,(device,deviceError)->{});toast("Signed in to Aeges");}else toast(error);}))
             .setNeutralButton("Create account",(d,w)->BrowserApi.register(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->toast(error==null?"Account created. Sign in to continue.":error))).show();
     }
 
