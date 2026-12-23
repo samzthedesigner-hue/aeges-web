@@ -35,7 +35,7 @@ public final class BrowserApi {
     public static boolean isSignedIn(Context c){return !token(c).isEmpty();}
     public static void clearSession(Context c){prefs(c).edit().remove("token").remove("user_id").apply();}
     public static void login(Context c,String email,String password,Callback cb){
-        JSONObject body=new JSONObject();try{body.put("email",email);body.put("password",password);}catch(Exception ignored){}
+        JSONObject body=new JSONObject();try{body.put("email",email);body.put("password",password);body.put("android_id",installId(c));}catch(Exception ignored){}
         request(c,"POST","/api/v1/auth/login",body,false,(data,error)->{
             if(error==null){String t=data.optString("access_token","");if(!t.isEmpty()){saveToken(c,t);prefs(c).edit().putString("user_id",data.optJSONObject("user")!=null?data.optJSONObject("user").optString("id",""):"").apply();}else error="The server did not return a session token.";}
             cb.onComplete(data,error);
@@ -45,11 +45,21 @@ public final class BrowserApi {
         JSONObject body=new JSONObject();try{body.put("email",email);body.put("password",password);}catch(Exception ignored){}
         request(c,"POST","/api/v1/auth/register",body,false,cb);
     }
+    private static String installId(Context c){
+        String id=android.provider.Settings.Secure.getString(c.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);
+        if(id!=null&&!id.isEmpty())return id;
+        id=prefs(c).getString("install_id","");
+        if(id.isEmpty()){id=java.util.UUID.randomUUID().toString();prefs(c).edit().putString("install_id",id).apply();}
+        return id;
+    }
     public static String deviceId(Context c){
-        String androidId=android.provider.Settings.Secure.getString(c.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);
-        if(androidId==null)androidId=java.util.UUID.randomUUID().toString();
         String userId=prefs(c).getString("user_id","");
-        return java.util.UUID.nameUUIDFromBytes((userId+":"+androidId).getBytes(StandardCharsets.UTF_8)).toString();
+        try{
+            byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest((userId+":"+installId(c)).getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex=new StringBuilder();for(byte value:hash)hex.append(String.format(java.util.Locale.ROOT,"%02x",value&255));
+            String id=hex.substring(0,32);
+            return id.substring(0,8)+"-"+id.substring(8,12)+"-"+id.substring(12,16)+"-"+id.substring(16,20)+"-"+id.substring(20,32);
+        }catch(Exception e){return java.util.UUID.nameUUIDFromBytes((userId+":"+installId(c)).getBytes(StandardCharsets.UTF_8)).toString();}
     }
     public static void registerDevice(Context c,Callback cb){
         String device=deviceId(c);
