@@ -19,7 +19,7 @@ export async function authRoutes(request,env,path){
   const b=await body(request),email=String(b.email||"").trim().toLowerCase(),password=b.password;
   if(!validEmail(email)||!validPassword(password))return json({error:"Provide a valid email and a password of at least 10 characters."},400);
   const salt=crypto.randomUUID()+crypto.randomUUID(),hash=await passwordHash(password,salt),uid=id();
-  try{await env.DB.prepare("INSERT INTO auth_users(id,email,password_hash,password_salt,created_at,updated_at) VALUES(?,?,?,?,?,?)").bind(uid,email,hash,salt,t,t).run();}catch{return json({error:"An account with this email may already exist."},409);}
+  try{await env.DB.batch([env.DB.prepare("INSERT INTO auth_users(id,email,password_hash,password_salt,created_at,updated_at) VALUES(?,?,?,?,?,?)").bind(uid,email,hash,salt,t,t),env.DB.prepare("INSERT INTO users(id,created_at,updated_at) VALUES(?,?,?)").bind(uid,t,t)]);}catch{return json({error:"An account with this email may already exist."},409);}
   await queueEmail(env,uid,email,"verify_email",crypto.randomUUID()+crypto.randomUUID(),env.PUBLIC_APP_ORIGIN||new URL(request.url).origin);
   return json({status:"registered",userId:uid,email,verification:"pending",emailDelivery:env.EMAIL_DELIVERY?"submitted":"outbox_pending"});
  }

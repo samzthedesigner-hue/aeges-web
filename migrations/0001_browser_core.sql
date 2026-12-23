@@ -1,6 +1,6 @@
 -- Cloudflare D1 schema for account sync and crawl metadata.
--- Password secrets are intentionally NOT stored here; they stay encrypted locally
--- with an Android Keystore-backed key.
+-- Browser-saved passwords are never stored as plaintext. Account password hashes
+-- and authentication sessions are defined in migration 0002.
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
