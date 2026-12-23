@@ -8,7 +8,7 @@ AI assistant functionality is excluded.
 
 - **Android browser:** direct website rendering and navigation, tabs and session restore, private profile, site permission prompts, downloads, file uploads, reader mode, dark mode, screenshots, and local browser-engine cache.
 - **Cloudflare Workers:** account APIs, metasearch and autocomplete, bounded crawl execution, URL threat-feed checks, news aggregation, filter-list delivery, add-on catalogue and device management.
-- **Cloudflare D1:** intended authoritative database for accounts, sessions, synced bookmarks/history/reading lists, devices, crawl metadata, add-on settings and authentication rate-limit state.
+- **Cloudflare D1:** intended authoritative database for accounts, sessions, synced bookmarks/visited-page and search history/reading lists, search preferences, devices, crawl metadata, add-on settings, device-bound sessions and rate-limit state.
 - **Android local persistence:** limited to device-specific state and caches, including the encrypted session token, tab restore state, download records, browser-engine data and a cached ad-block domain list. It is not the authoritative cross-device browser database.
 - **Cloudflare R2:** not currently used; reserved for a future need for durable user-export or server-side download objects.
 
@@ -20,7 +20,7 @@ AI assistant functionality is excluded.
 - Bounded same-origin URL crawling and topic crawling, robots.txt checks, content extraction and D1 indexing.
 - URL checks against OpenPhish and Phishing.Database community feeds. A clean result means only that no match was found in the feeds that responded; it is not a guarantee of safety.
 - Cached domain filter delivery based on the StevenBlack hosts list, with cache statistics and targeted cache clearing for Aeges-managed entries.
-- Email/password account creation and login, hashed passwords, hashed bearer-session storage, logout, authentication rate limiting and per-IP API rate limiting.
+- Email/password account creation and login, password changes, hashed passwords, hashed bearer-session storage, logout, device-bound session revocation, authentication rate limiting and per-IP API rate limiting.
 - Account-owned bookmarks, history, reading-list records, device registration/removal with device-bound session revocation and built-in add-on settings.
 
 ## Android browser capabilities
@@ -31,7 +31,7 @@ AI assistant functionality is excluded.
 - Browser downloads through Android DownloadManager, including site cookies and user-agent headers, progress status, open and remove controls.
 - Per-site camera, microphone and location permission decisions; website file uploads through Android's document picker.
 - Built-in ad/tracker blocking, reader mode, dark mode and page screenshots.
-- Search category selection (including images and videos), autocomplete, news feed, URL safety checks, cache controls and built-in add-on management.
+- Search category selection (including images and videos), autocomplete, category-based news and trending topics, URL safety checks, cache controls and built-in add-on management.
 
 ## Current limitations and prerequisites
 
