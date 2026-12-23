@@ -73,5 +73,12 @@ public final class AegesApiClient {
     public void search(String query,Callback cb){request("GET","/api/v1/search?q="+Uri.encode(query)+"&type=all&limit=20",null,cb);}
     public void news(Callback cb){request("GET","/api/v1/news?category=all&limit=30",null,cb);}
     public void crawl(String url,Callback cb){try{request("POST","/api/v1/crawl",new JSONObject().put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void heartbeat(){if(isSignedIn())try{request("POST","/api/v1/heartbeat",new JSONObject().put("clientId",deviceId),null);}catch(Exception ignored){}}
+    public void disconnect(){if(isSignedIn())try{request("POST","/api/v1/disconnect",new JSONObject().put("clientId",deviceId),null);}catch(Exception ignored){}}
+    public void checkUrl(String url,Callback cb){try{request("POST","/api/v1/security/check-url",new JSONObject().put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void saveReadingList(String title,String url,Callback cb){try{request("POST","/api/v1/reading-list",new JSONObject().put("title",title).put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void startCloudDownload(String url,Callback cb){try{request("POST","/api/v1/downloads",new JSONObject().put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void addonCatalog(Callback cb){request("GET","/api/v1/addons/repository",null,cb);}
+    public void installAddon(String addonId,Callback cb){try{request("POST","/api/v1/addons/install",new JSONObject().put("addonId",addonId),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void close(){io.shutdownNow();}
 }
