@@ -43,7 +43,7 @@ public final class MainActivity extends Activity {
         viewport=new FrameLayout(this); root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER); actions.setPadding(4,4,4,4);
         Button add=button("+ Tab");add.setOnClickListener(v->newTab(false));
-        Button privateBtn=button("Private");privateBtn.setOnClickListener(v->newTab(true));
+        Button privateBtn=button("Private");privateBtn.setOnClickListener(v->{Intent p=new Intent(this,PrivateBrowserActivity.class);startActivity(p);});
         Button bookmark=button("☆");bookmark.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){db.bookmark(t.title,t.url);toast("Bookmarked");}});
         Button crawl=button("Crawl");crawl.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){Intent i=new Intent(this,BrowserService.class).setAction(BrowserService.ACTION_CRAWL).putExtra("url",t.url);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);toast("Crawl started");}});
         actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(crawl);root.addView(actions);
