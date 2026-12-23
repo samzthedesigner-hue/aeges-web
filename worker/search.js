@@ -1,7 +1,7 @@
 const SOURCES = {
   general: ["searx", "wikipedia", "wikidata", "archive", "hackernews"],
-  programming: ["stackoverflow", "github", "hackernews", "devto", "npm", "pypi", "maven", "dockerhub"],
-  academic: ["crossref", "openalex", "arxiv", "pubmed", "semantic_scholar", "doaj"],
+  programming: ["stackoverflow", "github", "hackernews", "devto", "npm", "pypi", "maven", "dockerhub", "gitlab", "crates", "rubygems", "nuget"],
+  academic: ["crossref", "openalex", "arxiv", "pubmed", "semantic_scholar", "doaj", "europe_pmc", "openaire"],
   books: ["openlibrary", "gutenberg", "google_books", "archive"],
   news: ["gdelt", "hackernews"],
   social: ["reddit", "hackernews", "lobsters"],
@@ -127,6 +127,35 @@ const providers = {
     return (d.results||[]).map(x=>{
       const b=x.bibjson||{},link=b.link?.find(y=>y.type==="fulltext")?.url||b.link?.[0]?.url;
       return item(b.title,link,b.abstract,"doaj","academic",{year:b.year,authors:b.author?.map(a=>a.name)});
+    }).filter(Boolean);
+  },
+  async gitlab(q,n) {
+    const d=await getJson("https://gitlab.com/api/v4/projects?search="+enc(q)+"&simple=true&per_page="+n);
+    return (Array.isArray(d)?d:[]).map(x=>item(x.path_with_namespace,x.web_url,x.description,"gitlab","repository",{stars:x.star_count,language:x.language})).filter(Boolean);
+  },
+  async crates(q,n) {
+    const d=await getJson("https://crates.io/api/v1/crates?q="+enc(q)+"&per_page="+n);
+    return (d.crates||[]).map(x=>item(x.name,"https://crates.io/crates/"+x.name,x.description,"crates_io","package",{downloads:x.downloads,version:x.max_version})).filter(Boolean);
+  },
+  async rubygems(q,n) {
+    const d=await getJson("https://rubygems.org/api/v1/search.json?query="+enc(q));
+    return (Array.isArray(d)?d:[]).slice(0,n).map(x=>item(x.name,"https://rubygems.org/gems/"+x.name,x.info,"rubygems","package",{downloads:x.downloads,version:x.version})).filter(Boolean);
+  },
+  async nuget(q,n) {
+    const d=await getJson("https://azuresearch-usnc.nuget.org/query?q="+enc(q)+"&take="+n);
+    return (d.data||[]).map(x=>item(x.id,x.registration,x.description,"nuget","package",{downloads:x.totalDownloads,version:x.version})).filter(Boolean);
+  },
+  async europe_pmc(q,n) {
+    const d=await getJson("https://www.ebi.ac.uk/europepmc/webservices/rest/search?query="+enc(q)+"&format=json&pageSize="+n);
+    return (d.resultList?.result||[]).map(x=>item(x.title,x.doi?"https://doi.org/"+x.doi:x.url,x.abstractText,"europe_pmc","academic",{year:x.firstPublicationDate,citations:x.citedByCount,authors:x.authorString})).filter(Boolean);
+  },
+  async openaire(q,n) {
+    const d=await getJson("https://api.openaire.eu/search/publications?title="+enc(q)+"&format=json&size="+n);
+    const rows=d.response?.results?.result||d.results?.result||[];
+    return (Array.isArray(rows)?rows:[]).map(x=>{
+      const metadata=x.metadata||{},title=metadata.title?.$||metadata.title||"";
+      const url=metadata.relevantProject?.webresource?.url?.$||metadata.url?.$||"";
+      return item(title,url,metadata.description?.$||"","openaire","academic",{year:metadata.date?.$});
     }).filter(Boolean);
   },
   async gdelt(q,n) {
