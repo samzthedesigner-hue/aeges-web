@@ -32,6 +32,17 @@ public final class BrowserDb extends SQLiteOpenHelper {
         finally {db.endTransaction();}
     }
     public Cursor getSavedTabs(){return getReadableDatabase().query("tab_sessions",new String[]{"url","title","position","last_active"},null,null,null,null,"position ASC");}
+    public String permissionDecision(String origin,String permission){
+        Cursor cursor=null;
+        try{cursor=getReadableDatabase().query("site_permissions",new String[]{"decision"},"origin=? AND permission=?",new String[]{origin,permission},null,null,null);
+            return cursor.moveToFirst()?cursor.getString(0):null;
+        }finally{if(cursor!=null)cursor.close();}
+    }
+    public void setPermissionDecision(String origin,String permission,String decision){
+        ContentValues values=new ContentValues();values.put("origin",origin);values.put("permission",permission);values.put("decision",decision);values.put("updated_at",System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("site_permissions",null,values,SQLiteDatabase.CONFLICT_REPLACE);
+    }
+    public void clearSitePermissions(){getWritableDatabase().delete("site_permissions",null,null);}
     public void savePassword(String origin,String username,char[] password)throws Exception {
         byte[] encrypted=VaultCrypto.encrypt(new String(password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         ContentValues v=new ContentValues();v.put("origin",origin);v.put("username",username);v.put("secret_cipher",encrypted);v.put("iv_version",1);v.put("updated_at",System.currentTimeMillis());
