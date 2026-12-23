@@ -16,7 +16,10 @@ import java.util.*;
 
 public final class MainActivity extends Activity {
     private LinearLayout root,toolbar,tabsBar;
-    private EditText address;
+    private AutoCompleteTextView address;
+    private ArrayAdapter<String> suggestionsAdapter;
+    private final Handler autocompleteHandler=new Handler(Looper.getMainLooper());
+    private Runnable autocompleteTask;
     private FrameLayout viewport;
     private final ArrayList<Tab> tabs=new ArrayList<>();
     private int active=0;
@@ -38,7 +41,27 @@ public final class MainActivity extends Activity {
         Button back=button("‹"); back.setOnClickListener(v->{if(current()!=null&&current().view.canGoBack())current().view.goBack();});
         Button forward=button("›"); forward.setOnClickListener(v->{if(current()!=null&&current().view.canGoForward())current().view.goForward();});
         Button reload=button("↻"); reload.setOnClickListener(v->{if(current()!=null)current().view.reload();});
-        address=new EditText(this); address.setSingleLine(true); address.setHint("Search or enter website"); address.setTextColor(-1); address.setHintTextColor(0xffaab3c2); address.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address=new AutoCompleteTextView(this); address.setSingleLine(true); address.setHint("Search or enter website"); address.setTextColor(-1); address.setHintTextColor(0xffaab3c2); address.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        suggestionsAdapter=new ArrayAdapter<>(this,android.R.layout.simple_dropdown_item_1line,new ArrayList<>());
+        address.setThreshold(2);address.setAdapter(suggestionsAdapter);
+        address.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable value){
+                String query=value.toString().trim();
+                if(autocompleteTask!=null)autocompleteHandler.removeCallbacks(autocompleteTask);
+                if(query.length()<2||query.contains(" ")==false&&query.contains(".")||query.startsWith("http"))return;
+                if(BrowserApi.baseUrl(MainActivity.this).isEmpty())return;
+                autocompleteTask=()->BrowserApi.autocomplete(MainActivity.this,query,(data,error)->{
+                    if(error!=null||!query.equals(address.getText().toString().trim()))return;
+                    org.json.JSONArray values=data.optJSONArray("suggestions");ArrayList<String> items=new ArrayList<>();
+                    if(values!=null)for(int i=0;i<values.length();i++)items.add(values.optString(i));
+                    suggestionsAdapter.clear();suggestionsAdapter.addAll(items);suggestionsAdapter.notifyDataSetChanged();
+                    if(!items.isEmpty()&&address.hasFocus())address.showDropDown();
+                });
+                autocompleteHandler.postDelayed(autocompleteTask,250);
+            }
+        });
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_GO||a==EditorInfo.IME_ACTION_DONE){navigate(address.getText().toString());((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);return true;}return false;});
         Button go=button("Go"); go.setOnClickListener(v->navigate(address.getText().toString()));
