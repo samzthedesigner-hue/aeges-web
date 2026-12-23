@@ -185,3 +185,11 @@ test("image and video search endpoints normalize media results", async () => {
     assert.equal(videoBody.results[0].source,"dailymotion");
   }finally{globalThis.fetch=originalFetch;}
 });
+
+test("cache management endpoints require an authenticated account", async () => {
+  const db={prepare:()=>({bind:()=>({first:async()=>null})})};
+  const stats=await worker.fetch(new Request("https://browser.example/api/v1/cache/stats"),{...env,DB:db});
+  assert.equal(stats.status,401);
+  const clear=await worker.fetch(new Request("https://browser.example/api/v1/cache/clear",{method:"POST"}),{...env,DB:db});
+  assert.equal(clear.status,401);
+});
