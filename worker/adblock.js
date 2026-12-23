@@ -15,7 +15,7 @@ export async function getAdBlockFilters(origin="https://aeges.invalid"){
     if(parts.length<2||!["0.0.0.0","127.0.0.1","::"].includes(parts[0]))continue;
     for(const candidate of parts.slice(1)){
       const host=candidate.toLowerCase().replace(/^\.+|\.+$/g,"");
-      if(host==="localhost"||host==="localhost.localdomain"||host.endsWith(".local")||host.endsWith(".localhost"))continue;
+      if(host==="localhost"||host==="localhost.localdomain"||host.endsWith(".local")||host.endsWith(".localhost")||/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(host))continue;
       if(host.length<=253&&/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(host))domains.add(host);
       if(domains.size>=60000)break;
     }
