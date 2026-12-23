@@ -18,6 +18,12 @@ async function digest(value) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return b64url(bytes);
 }
+async function deviceIdForUser(userId,androidId){
+  if(typeof androidId!=="string"||!androidId||androidId.length>128)return null;
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(userId+":"+androidId));
+  const hex=[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,32);
+  return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20,32);
+}
 async function passwordHash(password, salt) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: fromB64url(salt), iterations: PASSWORD_ITERATIONS }, key, 256);
@@ -86,8 +92,9 @@ export async function handleAuth(request, env, path) {
     if (candidate !== user.password_hash) return json({ error: "Invalid email or password." }, 401);
     const token = randomToken();
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare("INSERT INTO auth_sessions (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
-      .bind(crypto.randomUUID(),user.id,await digest(token),now,now+SESSION_TTL_SECONDS).run();
+    const deviceId=await deviceIdForUser(user.id,body.android_id);
+    await env.DB.prepare("INSERT INTO auth_sessions (id,user_id,token_hash,device_id,created_at,expires_at) VALUES (?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),user.id,await digest(token),deviceId,now,now+SESSION_TTL_SECONDS).run();
     return json({ user: { id: user.id, email: user.email }, access_token: token, token_type: "Bearer", expires_in: SESSION_TTL_SECONDS });
   }
   if (request.method === "POST" && path === "/api/v1/auth/logout") {
