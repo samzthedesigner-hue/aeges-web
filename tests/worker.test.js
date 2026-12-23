@@ -226,3 +226,21 @@ test("public search requests are rate limited per IP when D1 is configured", asy
   assert.equal(response.status,429);
   assert.ok(Number(response.headers.get("retry-after"))>=1);
 });
+
+test("removing a registered device revokes its account sessions", async () => {
+  const calls=[],now=Math.floor(Date.now()/1000);
+  const db={prepare:(sql)=>({bind:(...args)=>({
+    first:async()=>{
+      if(sql.includes("api_rate_limits"))return {request_count:1,window_started_at:now};
+      if(sql.includes("auth_sessions")&&sql.includes("JOIN users"))return {user_id:"user-1"};
+      if(sql.includes("FROM devices"))return {id:"device-1"};
+      return null;
+    },
+    run:async()=>{calls.push({sql,args});return {meta:{changes:1}};}
+  })})};
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/devices/device-1",{method:"DELETE",headers:{authorization:"Bearer test-token","CF-Connecting-IP":"203.0.113.11"}}),{...env,DB:db});
+  const body=await response.json();
+  assert.equal(response.status,200);
+  assert.equal(body.deleted,true);
+  assert.ok(calls.some(call=>call.sql.includes("DELETE FROM auth_sessions")&&call.sql.includes("device_id")));
+});
