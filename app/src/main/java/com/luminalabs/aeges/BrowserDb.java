@@ -46,6 +46,8 @@ public final class BrowserDb extends SQLiteOpenHelper {
         getWritableDatabase().insertWithOnConflict("site_permissions",null,values,SQLiteDatabase.CONFLICT_REPLACE);
     }
     public void clearSitePermissions(){getWritableDatabase().delete("site_permissions",null,null);}
+    public void clearPermissionDecision(String origin,String permission){getWritableDatabase().delete("site_permissions","origin=? AND permission=?",new String[]{origin,permission});}
+    public Cursor getSitePermissions(){return getReadableDatabase().query("site_permissions",new String[]{"origin","permission","decision","updated_at"},null,null,null,null,"origin ASC,permission ASC");}
     public void savePassword(String origin,String username,char[] password)throws Exception {
         byte[] encrypted=VaultCrypto.encrypt(new String(password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         ContentValues v=new ContentValues();v.put("origin",origin);v.put("username",username);v.put("secret_cipher",encrypted);v.put("iv_version",1);v.put("updated_at",System.currentTimeMillis());
