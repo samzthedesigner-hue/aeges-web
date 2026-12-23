@@ -68,6 +68,7 @@ public final class BrowserApi {
         request(c,"POST","/api/v1/devices",body,true,cb);
     }
     public static void logout(Context c,Callback cb){request(c,"POST","/api/v1/auth/logout",new JSONObject(),true,(data,error)->{clearSession(c);cb.onComplete(data,error);});}
+    public static void changePassword(Context c,String oldPassword,String newPassword,Callback cb){JSONObject body=new JSONObject();try{body.put("old_password",oldPassword);body.put("new_password",newPassword);}catch(Exception ignored){}request(c,"POST","/api/v1/auth/change-password",body,true,cb);}
     public static void get(Context c,String path,Callback cb){request(c,"GET",path,null,true,cb);}
     public static void getPublic(Context c,String path,Callback cb){request(c,"GET",path,null,false,cb);}
     public static void autocomplete(Context c,String query,Callback cb){
