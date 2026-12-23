@@ -218,3 +218,11 @@ test("search history requires an authenticated account", async () => {
   const response=await worker.fetch(new Request("https://browser.example/api/v1/search/history"),{...env,DB:db});
   assert.equal(response.status,401);
 });
+
+test("public search requests are rate limited per IP when D1 is configured", async () => {
+  const now=Math.floor(Date.now()/1000);
+  const db={prepare:()=>({bind:()=>({first:async()=>({request_count:41,window_started_at:now}),run:async()=>({})})})};
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/search?q=test",{headers:{"CF-Connecting-IP":"203.0.113.10"}}),{...env,DB:db});
+  assert.equal(response.status,429);
+  assert.ok(Number(response.headers.get("retry-after"))>=1);
+});
