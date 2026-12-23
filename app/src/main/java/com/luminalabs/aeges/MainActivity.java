@@ -300,13 +300,13 @@ public final class MainActivity extends Activity {
             BrowserApi.postPublic(this,"/api/v1/security/check-url",body,(result,error)->{
                 if(error!=null||result==null||result.isNull("safe")){
                     new AlertDialog.Builder(this).setTitle("Download safety unknown").setMessage("Aeges could not verify this download URL. Continue anyway?")
-                        .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->beginDownload(url,userAgent,disposition,mime)).show();return;
+                        .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->beginDownload(url,userAgent,disposition,mime,referer)).show();return;
                 }
                 if(!result.optBoolean("safe",false)){
                     new AlertDialog.Builder(this).setTitle("Potentially dangerous download").setMessage("This URL appears in a known threat feed. Downloading may put your device or accounts at risk.")
-                        .setNegativeButton("Cancel",null).setPositiveButton("Download anyway",(d,w)->beginDownload(url,userAgent,disposition,mime)).show();return;
+                        .setNegativeButton("Cancel",null).setPositiveButton("Download anyway",(d,w)->beginDownload(url,userAgent,disposition,mime,referer)).show();return;
                 }
-                beginDownload(url,userAgent,disposition,mime);
+                beginDownload(url,userAgent,disposition,mime,referer);
             });
         }catch(Exception e){toast("Unable to check download URL.");}
     }
