@@ -1,0 +1,89 @@
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+const PASSWORD_ITERATIONS = 310000;
+
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    ...headers
+  }});
+
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+  .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+const fromB64url = (value) => Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const randomToken = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
+async function digest(value) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return b64url(bytes);
+}
+async function passwordHash(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: fromB64url(salt), iterations: PASSWORD_ITERATIONS }, key, 256);
+  return b64url(bits);
+}
+function validEmail(email) {
+  return typeof email === "string" && email.length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+function validPassword(password) {
+  return typeof password === "string" && password.length >= 12 && password.length <= 256;
+}
+async function requireSession(request, env) {
+  const header = request.headers.get("authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token || token.length > 128) return null;
+  const tokenHash = await digest(token);
+  const now = Math.floor(Date.now() / 1000);
+  return env.DB.prepare(`
+    SELECT s.id AS session_id, s.user_id, u.email
+    FROM auth_sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = ? AND s.expires_at > ?
+  `).bind(tokenHash, now).first();
+}
+export async function handleAuth(request, env, path) {
+  if (!env.DB) return json({ error: "Backend database is not configured." }, 503);
+  if (request.method === "POST" && path === "/api/v1/auth/register") {
+    const body = await request.json().catch(() => null);
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = body?.password;
+    if (!validEmail(email) || !validPassword(password)) return json({ error: "Provide a valid email and a password of 12–256 characters." }, 400);
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+    if (exists) return json({ error: "An account with this email already exists." }, 409);
+    const id = crypto.randomUUID();
+    const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    const hash = await passwordHash(password, salt);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,created_at,updated_at,email_verified) VALUES (?,?,?,?,?,?,0)")
+      .bind(id,email,hash,salt,now,now).run();
+    return json({ user: { id, email, email_verified: false }, message: "Account created. Email verification must be completed before account recovery and sync are enabled." }, 201);
+  }
+  if (request.method === "POST" && path === "/api/v1/auth/login") {
+    const body = await request.json().catch(() => null);
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = body?.password;
+    if (!validEmail(email) || typeof password !== "string" || password.length > 256) return json({ error: "Invalid email or password." }, 400);
+    const user = await env.DB.prepare("SELECT id,email,password_hash,password_salt FROM users WHERE email = ?").bind(email).first();
+    if (!user) { await passwordHash(password, b64url(new Uint8Array(16))); return json({ error: "Invalid email or password." }, 401); }
+    const candidate = await passwordHash(password, user.password_salt);
+    if (candidate !== user.password_hash) return json({ error: "Invalid email or password." }, 401);
+    const token = randomToken();
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT INTO auth_sessions (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
+      .bind(crypto.randomUUID(),user.id,await digest(token),now,now+SESSION_TTL_SECONDS).run();
+    return json({ user: { id: user.id, email: user.email }, access_token: token, token_type: "Bearer", expires_in: SESSION_TTL_SECONDS });
+  }
+  if (request.method === "POST" && path === "/api/v1/auth/logout") {
+    const session = await requireSession(request, env);
+    if (!session) return json({ error: "Unauthenticated." }, 401);
+    await env.DB.prepare("DELETE FROM auth_sessions WHERE id = ?").bind(session.session_id).run();
+    return json({ ok: true });
+  }
+  if (request.method === "GET" && path === "/api/v1/auth/me") {
+    const session = await requireSession(request, env);
+    if (!session) return json({ error: "Unauthenticated." }, 401);
+    return json({ user: { id: session.user_id, email: session.email } });
+  }
+  return json({ error: "Authentication route not found." }, 404);
+}
