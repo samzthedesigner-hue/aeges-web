@@ -489,12 +489,24 @@ public final class MainActivity extends Activity {
             }).show();
     }
     private void showNews(){
-        BrowserApi.getPublic(this,"/api/v1/news?category=all&limit=30",(data,error)->{
+        String[] labels={"All news","General","Technology","Science","Programming","Academic","Trending"};
+        String[] categories={"all","general","technology","science","programming","academic","trending"};
+        new AlertDialog.Builder(this).setTitle("Aeges News").setItems(labels,(d,w)->loadNewsCategory(categories[w])).setNegativeButton("Close",null).show();
+    }
+    private void loadNewsCategory(String category){
+        String path=category.equals("trending")?"/api/v1/news/trending":"/api/v1/news?category="+Uri.encode(category)+"&limit=30";
+        BrowserApi.getPublic(this,path,(data,error)->{
             if(error!=null){toast(error);return;}
-            org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>(),snippets=new ArrayList<>();
-            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){labels.add(row.optString("title")+" · "+row.optString("source"));urls.add(row.optString("url"));snippets.add(row.optString("snippet"));}}
-            if(labels.isEmpty()){toast("No news feeds responded. Try again later.");return;}
-            new AlertDialog.Builder(this).setTitle("Aeges News").setItems(labels.toArray(new String[0]),(d,w)->new AlertDialog.Builder(this).setTitle(labels.get(w)).setMessage(snippets.get(w)).setPositiveButton("Open",(x,y)->navigate(urls.get(w))).setNegativeButton("Close",null).show()).setNegativeButton("Close",null).show();
+            if(category.equals("trending")){
+                org.json.JSONArray trending=data.optJSONArray("trending");ArrayList<String> topics=new ArrayList<>();
+                if(trending!=null)for(int i=0;i<trending.length();i++)topics.add(trending.optString(i));
+                if(topics.isEmpty()){toast("No trending topics available.");return;}
+                new AlertDialog.Builder(this).setTitle("Trending topics").setItems(topics.toArray(new String[0]),(d,w)->navigate(topics.get(w))).setNegativeButton("Close",null).show();return;
+            }
+            org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> titles=new ArrayList<>(),urls=new ArrayList<>(),snippets=new ArrayList<>();
+            if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){titles.add(row.optString("title")+" · "+row.optString("source"));urls.add(row.optString("url"));snippets.add(row.optString("snippet"));}}
+            if(titles.isEmpty()){toast("No news feeds responded. Try again later.");return;}
+            new AlertDialog.Builder(this).setTitle("Aeges News · "+category).setItems(titles.toArray(new String[0]),(d,w)->new AlertDialog.Builder(this).setTitle(titles.get(w)).setMessage(snippets.get(w)).setPositiveButton("Open",(x,y)->navigate(urls.get(w))).setNegativeButton("Close",null).show()).setNegativeButton("Close",null).show();
         });
     }
     private void showSettings(){
