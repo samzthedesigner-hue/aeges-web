@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
     private Tab current(){return tabs.isEmpty()?null:tabs.get(active);}
     private void newTab(boolean priv){
         if(tabs.size()>=20){toast("Aeges supports up to 20 open tabs.");return;}
-        Tab t=new Tab();t.privateTab=priv;t.view=new WebView(this);
+        Tab t=new Tab();t.privateTab=priv;t.darkMode=getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_dark_mode",false);t.view=new WebView(this);
         WebSettings s=t.view.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setAllowFileAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(true);s.setMediaPlaybackRequiresUserGesture(true);if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);String defaultUa=WebSettings.getDefaultUserAgent(this);boolean desktop=getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("desktop",false);s.setUserAgentString((desktop?defaultUa.replace("Android","X11; Linux x86_64").replace("Mobile",""):defaultUa)+" AegesBrowser/0.1");
         if(priv){s.setCacheMode(WebSettings.LOAD_NO_CACHE);t.view.clearCache(true);}
         t.view.setWebViewClient(new WebViewClient(){
