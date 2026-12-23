@@ -2,6 +2,7 @@ package com.luminalabs.aeges;
 
 import android.Manifest;
 import android.app.*;
+import android.database.Cursor;
 import android.os.*;
 import android.content.*;
 import android.content.pm.PackageManager;
@@ -46,7 +47,8 @@ public final class MainActivity extends Activity {
         Button privateBtn=button("Private");privateBtn.setOnClickListener(v->{Intent p=new Intent(this,PrivateBrowserActivity.class);startActivity(p);});
         Button bookmark=button("☆");bookmark.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){db.bookmark(t.title,t.url);toast("Bookmarked");}});
         Button crawl=button("Crawl");crawl.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){Intent i=new Intent(this,BrowserService.class).setAction(BrowserService.ACTION_CRAWL).putExtra("url",t.url);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);toast("Crawl started");}});
-        actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(crawl);root.addView(actions);
+        Button menu=button("Menu");menu.setOnClickListener(v->showBrowserMenu());
+        actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(crawl);actions.addView(menu);root.addView(actions);
         setContentView(root);
     }
     private Button button(String text){Button b=new Button(this);b.setText(text);b.setTextSize(12);b.setAllCaps(false);return b;}
@@ -74,6 +76,7 @@ public final class MainActivity extends Activity {
             req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             req.setTitle(URLUtil.guessFileName(url,disposition,mime));req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);
             ((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
+            android.content.ContentValues record=new android.content.ContentValues();record.put("title",reqTitle(url,disposition,mime));record.put("url",url);record.put("status","queued");record.put("created_at",System.currentTimeMillis());db.getWritableDatabase().insert("downloads",null,record);
             toast("Download queued");
         });
         tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));refreshTabs();
@@ -89,6 +92,41 @@ public final class MainActivity extends Activity {
         else if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$"))url="https://"+q;
         else url="https://duckduckgo.com/?q="+Uri.encode(q);
         current().view.loadUrl(url);current().url=url;
+    }
+
+    private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
+    private void showBrowserMenu(){
+        String[] options={"Bookmarks","History","Downloads","Reading list","Settings"};
+        new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
+            if(which==0)showSavedRows("bookmarks","title","url");
+            else if(which==1)showHistory();
+            else if(which==2)showSavedRows("downloads","title","url");
+            else if(which==3)showSavedRows("reading_list","title","url");
+            else showSettings();
+        }).show();
+    }
+    private void showSavedRows(String table,String titleCol,String urlCol){
+        Cursor cur=null;ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
+        try{cur=db.getReadableDatabase().query(table,new String[]{titleCol,urlCol},null,null,null,null,"id DESC","100");
+            while(cur.moveToNext()){String title=cur.getString(0),url=cur.getString(1);labels.add((title==null||title.isEmpty()?url:title)+"\\n"+url);urls.add(url);}
+        }catch(Exception ignored){}finally{if(cur!=null)cur.close();}
+        if(labels.isEmpty()){new AlertDialog.Builder(this).setMessage("Nothing saved here yet.").setPositiveButton("OK",null).show();return;}
+        new AlertDialog.Builder(this).setTitle(table.replace('_',' ')).setItems(labels.toArray(new String[0]),(d,which)->{if(urls.get(which)!=null)navigate(urls.get(which));}).setNegativeButton("Close",null).show();
+    }
+    private void showHistory(){
+        Cursor cur=null;ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
+        try{cur=db.getReadableDatabase().query("history",new String[]{"title","url"},null,null,null,null,"visited_at DESC","100");while(cur.moveToNext()){String u=cur.getString(1);labels.add((cur.getString(0)==null?u:cur.getString(0))+"\\n"+u);urls.add(u);}}
+        finally{if(cur!=null)cur.close();}
+        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("History").setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setPositiveButton("Close",null);
+        b.setNeutralButton("Clear history",(d,w)->db.getWritableDatabase().delete("history",null,null));b.show();
+    }
+    private void showSettings(){
+        String[] opts={"Use desktop site","Clear browsing history","Clear browser cache"};
+        new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
+            if(w==0){boolean desktop=getPreferences(0).getBoolean("desktop",false);desktop=!desktop;getPreferences(0).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
+            else if(w==1){db.getWritableDatabase().delete("history",null,null);toast("History cleared");}
+            else {for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
+        }).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1){viewport.removeView(t.view);tabs.remove(active);active=Math.max(0,active-1);viewport.addView(current().view);refreshTabs();}else super.onBackPressed();}
