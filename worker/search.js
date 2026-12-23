@@ -18,7 +18,12 @@ function item(title, url, snippet, source, type = "web", metadata = {}) {
   if (!title || !validHttpUrl(url)) return null;
   return { title: clean(title, 240), url, snippet: clean(snippet, 400), source, type, ...(Object.keys(metadata).length ? { metadata } : {}) };
 }
-async function getText(url, timeout = 7000) {\n  const response = await fetch(url, { headers: { "user-agent": "AegesBrowser/0.3" }, signal: AbortSignal.timeout(timeout) });\n  if (!response.ok) throw new Error("upstream status " + response.status);\n  return response.text();\n}\nasync function getJson(url, timeout = 7000) {
+async function getText(url, timeout = 7000) {
+  const response = await fetch(url, { headers: { "user-agent": "AegesBrowser/0.3" }, signal: AbortSignal.timeout(timeout) });
+  if (!response.ok) throw new Error("upstream status " + response.status);
+  return response.text();
+}
+async function getJson(url, timeout = 7000) {
   const response = await fetch(url, {
     headers: { "accept": "application/json", "user-agent": "AegesBrowser/0.3 (+https://github.com/samzthedesigner-hue/aeges-web)" },
     signal: AbortSignal.timeout(timeout)
