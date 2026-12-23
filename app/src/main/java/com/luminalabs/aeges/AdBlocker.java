@@ -45,6 +45,7 @@ public final class AdBlocker {
         });
     }
     public static boolean shouldBlock(String raw){
+        if(!enabled)return false;
         try{
             Uri uri=Uri.parse(raw);String host=uri.getHost();
             if(host==null)return false;
