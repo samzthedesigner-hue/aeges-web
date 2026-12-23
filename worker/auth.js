@@ -65,8 +65,13 @@ export async function handleAuth(request, env, path) {
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
     const hash = await passwordHash(password, salt);
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,created_at,updated_at,email_verified) VALUES (?,?,?,?,?,?,0)")
-      .bind(id,email,hash,salt,now,now).run();
+    try{
+      await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,created_at,updated_at,email_verified) VALUES (?,?,?,?,?,?,0)")
+        .bind(id,email,hash,salt,now,now).run();
+    }catch(error){
+      if(String(error?.message||error).includes("users.email"))return json({error:"An account with this email already exists."},409);
+      throw error;
+    }
     return json({ user: { id, email, email_verified: false }, message: "Account created. Sign in to continue." }, 201);
   }
   if (request.method === "POST" && path === "/api/v1/auth/login") {
