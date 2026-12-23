@@ -143,7 +143,7 @@ const providers = {
   },
   async nuget(q,n) {
     const d=await getJson("https://azuresearch-usnc.nuget.org/query?q="+enc(q)+"&take="+n);
-    return (d.data||[]).map(x=>item(x.id,x.registration,x.description,"nuget","package",{downloads:x.totalDownloads,version:x.version})).filter(Boolean);
+    return (d.data||[]).map(x=>item(x.id,"https://www.nuget.org/packages/"+enc(x.id),x.description,"nuget","package",{downloads:x.totalDownloads,version:x.version})).filter(Boolean);
   },
   async europe_pmc(q,n) {
     const d=await getJson("https://www.ebi.ac.uk/europepmc/webservices/rest/search?query="+enc(q)+"&format=json&pageSize="+n);
