@@ -50,7 +50,8 @@ public final class AdBlocker {
             Uri uri=Uri.parse(raw);String host=uri.getHost();
             if(host==null)return false;
             host=host.toLowerCase(Locale.ROOT);
-            for(String domain:BLOCKED)if(host.equals(domain)||host.endsWith("."+domain))return true;
+            String candidate=host;
+            while(true){if(BLOCKED.contains(candidate))return true;int dot=candidate.indexOf('.');if(dot<0)break;candidate=candidate.substring(dot+1);}
         }catch(Exception ignored){}
         return false;
     }
