@@ -632,7 +632,7 @@ public final class MainActivity extends Activity {
                 .setNeutralButton("Reset",(x,y)->{db.clearPermissionDecision(origin,permission);showSitePermissions();})
                 .setNegativeButton("Block",(x,y)->{db.setPermissionDecision(origin,permission,"block");showSitePermissions();})
                 .setPositiveButton("Allow",(x,y)->{db.setPermissionDecision(origin,permission,"allow");showSitePermissions();}).show();
-        }).setNegativeButton("Close",null).create();
+        }).setNeutralButton("Clear all",(d,w)->{db.clearSitePermissions();toast("All saved site permissions cleared.");}).setNegativeButton("Close",null).create();
         dialog.show();
     }
     private void showSearchCategoryDialog(){
