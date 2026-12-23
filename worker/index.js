@@ -1,6 +1,7 @@
 import { handleAuth } from "./auth.js";
 import { search, autocomplete } from "./search.js";
-import { handleData } from "./data.js";\nimport { getNews, getTrending } from "./news.js";
+import { handleData } from "./data.js";
+import { getNews, getTrending } from "./news.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
