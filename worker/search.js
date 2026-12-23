@@ -36,7 +36,7 @@ const providers = {
   async searx(q, n) {
     for (const host of ["https://searx.be", "https://search.sapti.me", "https://searx.tiekoetter.com"]) {
       try {
-        const d = await getJson(host + "/search?q=" + enc(q) + "&format=json");
+        const d = await getJson(host + "/search?q=" + enc(q) + "&format=json",2500);
         return (d.results || []).slice(0,n).map(x => item(x.title,x.url,x.content,"searxng","web")).filter(Boolean);
       } catch {}
     }
