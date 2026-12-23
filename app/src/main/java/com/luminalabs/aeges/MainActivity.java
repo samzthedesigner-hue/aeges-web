@@ -131,7 +131,7 @@ public final class MainActivity extends Activity {
             android.content.ContentValues record=new android.content.ContentValues();record.put("title",reqTitle(url,disposition,mime));record.put("url",url);record.put("status","queued");record.put("created_at",System.currentTimeMillis());db.getWritableDatabase().insert("downloads",null,record);
             toast("Download queued");
         });
-        tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));refreshTabs();if(!restoringTabs)showHomePage(t);
+        tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));address.setText("");refreshTabs();if(!restoringTabs)showHomePage(t);
     }
     private void showHomePage(Tab tab){
         Runnable fallback=()->renderHomePage(tab,null);
