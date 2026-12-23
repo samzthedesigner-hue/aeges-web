@@ -1,8 +1,8 @@
 const SOURCES = {
   general: ["searx", "wikipedia", "wikidata", "archive", "hackernews"],
-  programming: ["stackoverflow", "github", "hackernews", "devto", "npm", "pypi"],
-  academic: ["crossref", "openalex", "arxiv", "pubmed"],
-  books: ["openlibrary", "gutenberg", "archive"],
+  programming: ["stackoverflow", "github", "hackernews", "devto", "npm", "pypi", "maven", "dockerhub"],
+  academic: ["crossref", "openalex", "arxiv", "pubmed", "semantic_scholar", "doaj"],
+  books: ["openlibrary", "gutenberg", "google_books", "archive"],
   news: ["gdelt", "hackernews"],
   social: ["reddit", "hackernews", "lobsters"],
   education: ["wikipedia", "openalex", "gutenberg", "crossref"],
@@ -105,6 +105,29 @@ const providers = {
   async gutenberg(q,n) {
     const d=await getJson("https://gutendex.com/books/?search="+enc(q));
     return (d.results||[]).slice(0,n).map(x=>item(x.title,"https://www.gutenberg.org/ebooks/"+x.id,x.authors?.map(a=>a.name).join(", "),"gutenberg","book")).filter(Boolean);
+  },
+  async maven(q,n) {
+    const d=await getJson("https://search.maven.org/solrsearch/select?q="+enc(q)+"&rows="+n+"&wt=json");
+    return (d.response?.docs||[]).map(x=>item((x.g||"")+":"+(x.a||""),"https://search.maven.org/artifact/"+enc(x.g||"")+"/"+enc(x.a||""),"Maven artifact "+(x.latestVersion||""),"maven","package",{version:x.latestVersion,group:x.g,artifact:x.a})).filter(Boolean);
+  },
+  async dockerhub(q,n) {
+    const d=await getJson("https://hub.docker.com/v2/search/repositories/?query="+enc(q)+"&page_size="+n);
+    return (d.results||[]).map(x=>item(x.repo_name,"https://hub.docker.com/r/"+x.repo_name,x.short_description,"dockerhub","container_image",{stars:x.star_count,pulls:x.pull_count})).filter(Boolean);
+  },
+  async google_books(q,n) {
+    const d=await getJson("https://www.googleapis.com/books/v1/volumes?q="+enc(q)+"&maxResults="+Math.min(40,n));
+    return (d.items||[]).map(x=>item(x.volumeInfo?.title,x.volumeInfo?.infoLink,x.volumeInfo?.description,"google_books","book",{authors:x.volumeInfo?.authors,year:x.volumeInfo?.publishedDate})).filter(Boolean);
+  },
+  async semantic_scholar(q,n) {
+    const d=await getJson("https://api.semanticscholar.org/graph/v1/paper/search?query="+enc(q)+"&limit="+n+"&fields=title,abstract,url,year,citationCount,openAccessPdf");
+    return (d.data||[]).map(x=>item(x.title,x.url||x.openAccessPdf?.url,x.abstract,"semantic_scholar","academic",{year:x.year,citations:x.citationCount})).filter(Boolean);
+  },
+  async doaj(q,n) {
+    const d=await getJson("https://doaj.org/api/search/articles/"+enc(q)+"?page=1&pageSize="+n);
+    return (d.results||[]).map(x=>{
+      const b=x.bibjson||{},link=b.link?.find(y=>y.type==="fulltext")?.url||b.link?.[0]?.url;
+      return item(b.title,link,b.abstract,"doaj","academic",{year:b.year,authors:b.author?.map(a=>a.name)});
+    }).filter(Boolean);
   },
   async gdelt(q,n) {
     const d=await getJson("https://api.gdeltproject.org/api/v2/doc/doc?query="+enc(q)+"&mode=ArtList&format=json&maxrecords="+n);
