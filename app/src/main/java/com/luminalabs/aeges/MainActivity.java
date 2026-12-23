@@ -228,7 +228,7 @@ public final class MainActivity extends Activity {
     }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","News","Settings","Aeges account"};
+        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","Check site safety","News","Settings","Aeges account"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
@@ -238,8 +238,9 @@ public final class MainActivity extends Activity {
             else if(which==5)toggleReaderMode();
             else if(which==6)toggleDarkMode();
             else if(which==7)captureScreenshot();
-            else if(which==8)showNews();
-            else if(which==9)showSettings();
+            else if(which==8)checkCurrentSiteSafety();
+            else if(which==9)showNews();
+            else if(which==10)showSettings();
             else showAccount();
         }).show();
     }
@@ -311,6 +312,22 @@ public final class MainActivity extends Activity {
         Tab t=current();if(t==null||t.url.isEmpty()){toast("No page to save.");return;}
         try{org.json.JSONObject item=new org.json.JSONObject();item.put("title",t.title);item.put("url",t.url);BrowserApi.post(this,"/api/v1/reading-list",item,(data,error)->toast(error==null?"Saved to reading list":error));}
         catch(Exception e){toast("Unable to save page");}
+    }
+    private void checkCurrentSiteSafety(){
+        Tab t=current();if(t==null||t.url.isEmpty()){toast("No website to check.");return;}
+        try{
+            org.json.JSONObject body=new org.json.JSONObject();body.put("url",t.url);
+            BrowserApi.postPublic(this,"/api/v1/security/check-url",body,(data,error)->{
+                if(error!=null){new AlertDialog.Builder(this).setTitle("Site safety unavailable").setMessage(error).setPositiveButton("OK",null).show();return;}
+                String status=data.optString("status");
+                new AlertDialog.Builder(this).setTitle(status.equals("known_malicious")?"Potentially dangerous website":status.equals("no_match")?"No known threat match":"Safety could not be determined")
+                    .setMessage(data.optString("message")+"\nChecked: "+android.text.TextUtils.join(", ",data.optJSONArray("checked_sources")==null?new String[0]:jsonArrayStrings(data.optJSONArray("checked_sources"))))
+                    .setPositiveButton("OK",null).show();
+            });
+        }catch(Exception e){toast("Unable to check this website.");}
+    }
+    private String[] jsonArrayStrings(org.json.JSONArray array){
+        String[] values=new String[array.length()];for(int i=0;i<array.length();i++)values[i]=array.optString(i);return values;
     }
     private void showNews(){
         BrowserApi.getPublic(this,"/api/v1/news?category=all&limit=30",(data,error)->{
