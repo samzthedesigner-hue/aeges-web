@@ -1,6 +1,6 @@
 import { handleAuth } from "./auth.js";
 import { search, autocomplete } from "./search.js";
-import { handleData } from "./data.js";
+import { handleData } from "./data.js";\nimport { getNews, getTrending } from "./news.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
@@ -25,6 +25,17 @@ export default {
     if (["/api/v1/bookmarks","/api/v1/history","/api/v1/reading-list","/api/v1/devices"].some(p => url.pathname === p || url.pathname.startsWith(p + "/"))) return handleData(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "health" && (request.method === "GET" || request.method === "HEAD")) {
       return json({ ok: true, service: "aeges-browser-api", version: "0.3.0", timestamp: new Date().toISOString(), database: Boolean(env.DB) });
+    }
+    if (url.pathname === API_PREFIX + "news" && request.method === "GET") {
+      const category=(url.searchParams.get("category")||"all").toLowerCase();
+      const limit=Number(url.searchParams.get("limit")||20);
+      if(!["all","general","technology","science","programming","academic"].includes(category)) return json({error:"Unsupported news category."},400);
+      if(!Number.isInteger(limit)||limit<1||limit>50) return json({error:"limit must be an integer from 1 to 50."},400);
+      const items=await getNews(category,limit);
+      return json({category,count:items.length,items});
+    }
+    if (url.pathname === API_PREFIX + "news/trending" && request.method === "GET") {
+      return json({topics:await getTrending()});
     }
     if (url.pathname === API_PREFIX + "search" && request.method === "GET") {
       const query = (url.searchParams.get("q") || "").trim();
