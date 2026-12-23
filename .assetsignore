@@ -8,3 +8,11 @@ package.json
 package-lock.json
 README.md
 .assetsignore
+app/
+migrations/
+build.gradle
+settings.gradle
+*.gradle
+*.sql
+*.java
+*.xml
