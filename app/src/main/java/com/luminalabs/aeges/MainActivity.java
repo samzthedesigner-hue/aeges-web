@@ -48,8 +48,7 @@ public final class MainActivity extends Activity {
         Button bookmark=button("☆");bookmark.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){try{org.json.JSONObject body=new org.json.JSONObject();body.put("title",t.title);body.put("url",t.url);BrowserApi.post(this,"/api/v1/bookmarks",body,(data,error)->toast(error==null?"Bookmark synced":"Bookmark not synced: "+error));}catch(Exception e){toast("Unable to save bookmark");}}});
         Button crawl=button("Crawl");crawl.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){Intent i=new Intent(this,BrowserService.class).setAction(BrowserService.ACTION_CRAWL).putExtra("url",t.url);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);toast("Crawl started");}});
         Button menu=button("Menu");menu.setOnClickListener(v->showBrowserMenu());
-        Button readLater=button("Read later");readLater.setOnClickListener(v->{Tab t=current();if(t!=null&&!t.url.isEmpty()){try{org.json.JSONObject item=new org.json.JSONObject();item.put("title",t.title);item.put("url",t.url);BrowserApi.post(this,"/api/v1/reading-list",item,(data,error)->toast(error==null?"Saved to reading list":error));}catch(Exception e){toast("Unable to save page");}}});
-        actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(readLater);actions.addView(crawl);actions.addView(menu);root.addView(actions);
+        actions.addView(add);actions.addView(privateBtn);actions.addView(bookmark);actions.addView(crawl);actions.addView(menu);root.addView(actions);
         setContentView(root);
     }
     private Button button(String text){Button b=new Button(this);b.setText(text);b.setTextSize(12);b.setAllCaps(false);return b;}
@@ -113,14 +112,15 @@ public final class MainActivity extends Activity {
 
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","News","Settings","Aeges account"};
+        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","News","Settings","Aeges account"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
             else if(which==2)showSavedRows("downloads","title","url");
             else if(which==3)showSavedRows("reading_list","title","url");
-            else if(which==4)showNews();
-            else if(which==5)showSettings();
+            else if(which==4)saveCurrentToReadingList();
+            else if(which==5)showNews();
+            else if(which==6)showSettings();
             else showAccount();
         }).show();
     }
@@ -150,6 +150,11 @@ public final class MainActivity extends Activity {
             AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("History").setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setPositiveButton("Close",null);
             b.setNeutralButton("Clear history",(d,w)->BrowserApi.delete(this,"/api/v1/history",(result,err)->toast(err==null?"History cleared":"Unable to clear history: "+err)));b.show();
         });
+    }
+    private void saveCurrentToReadingList(){
+        Tab t=current();if(t==null||t.url.isEmpty()){toast("No page to save.");return;}
+        try{org.json.JSONObject item=new org.json.JSONObject();item.put("title",t.title);item.put("url",t.url);BrowserApi.post(this,"/api/v1/reading-list",item,(data,error)->toast(error==null?"Saved to reading list":error));}
+        catch(Exception e){toast("Unable to save page");}
     }
     private void showNews(){
         BrowserApi.getPublic(this,"/api/v1/news?category=all&limit=30",(data,error)->{
