@@ -32,7 +32,7 @@ public final class MainActivity extends Activity {
     private String pendingWebOrigin;
     private ArrayList<String> pendingWebPermissionNames;
     private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
-    private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab,loaded,readerMode,darkMode,homePage,internalPage; }
+    private static final class Tab { WebView view; String title="New tab",url="",internalAddress=""; boolean privateTab,loaded,readerMode,darkMode,homePage,internalPage; }
     @Override public void onCreate(Bundle b) {
         super.onCreate(b); db=new BrowserDb(this); AdBlocker.loadCache(this); buildUi(); AdBlocker.setEnabled(getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_ad_blocker",true)); restoreTabs(); if(!BrowserApi.baseUrl(this).isEmpty())AdBlocker.update(this,(count,error)->{}); if(BrowserApi.isSignedIn(this)){BrowserApi.registerDevice(this,(data,error)->{});refreshAddonSettings();}
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
@@ -106,8 +106,8 @@ public final class MainActivity extends Activity {
                 if(AdBlocker.shouldBlock(r.getUrl().toString()))return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));
                 return super.shouldInterceptRequest(v,r);
             }
-            @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.loaded=true;t.homePage=url.startsWith("https://aeges.home/");t.internalPage=t.homePage||url.startsWith("https://aeges.search/");t.url=t.internalPage?"":url;if(active==tabs.indexOf(t))address.setText(t.url);}
-            @Override public void onPageFinished(WebView v,String url){t.homePage=url.startsWith("https://aeges.home/");t.internalPage=t.homePage||url.startsWith("https://aeges.search/");t.url=t.internalPage?"":url;t.title=t.homePage?"Aeges Browser":t.internalPage?"Aeges Search":(v.getTitle()==null?url:v.getTitle());if(!t.privateTab&&!t.internalPage){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(!t.internalPage&&getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_dark_mode",false))applyDarkMode(t,true);if(active==tabs.indexOf(t)){address.setText(t.url);refreshTabs();}}
+            @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.loaded=true;t.homePage=url.startsWith("https://aeges.home/");t.internalPage=t.homePage||url.startsWith("https://aeges.search/");t.url=t.internalPage?"":url;if(active==tabs.indexOf(t))address.setText(t.internalPage?t.internalAddress:t.url);}
+            @Override public void onPageFinished(WebView v,String url){t.homePage=url.startsWith("https://aeges.home/");t.internalPage=t.homePage||url.startsWith("https://aeges.search/");t.url=t.internalPage?"":url;t.title=t.homePage?"Aeges Browser":t.internalPage?"Aeges Search":(v.getTitle()==null?url:v.getTitle());if(!t.privateTab&&!t.internalPage){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(!t.internalPage&&getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_dark_mode",false))applyDarkMode(t,true);if(active==tabs.indexOf(t)){address.setText(t.internalPage?t.internalAddress:t.url);refreshTabs();}}
         });
         t.view.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest request){runOnUiThread(()->askWebPermission(request));}
@@ -150,7 +150,7 @@ public final class MainActivity extends Activity {
             for(int i=0;i<bookmarks.length()&&i<30;i++){org.json.JSONObject item=bookmarks.optJSONObject(i);if(item==null)continue;String url=item.optString("url");if(!url.startsWith("https://")&&!url.startsWith("http://"))continue;html.append("<a class='tile' href='").append(escapeHtml(url)).append("'><strong>").append(escapeHtml(item.optString("title",url))).append("</strong><span class='muted'>").append(escapeHtml(url)).append("</span></a>");}
         }
         html.append("</div></main></body></html>");
-        tab.homePage=true;tab.url="";tab.title="Aeges Browser";tab.loaded=true;
+        tab.homePage=true;tab.internalPage=true;tab.internalAddress="";tab.url="";tab.title="Aeges Browser";tab.loaded=true;
         tab.view.loadDataWithBaseURL("https://aeges.home/",html.toString(),"text/html","UTF-8",null);
     }
     private void refreshTabs(){
@@ -209,7 +209,7 @@ public final class MainActivity extends Activity {
             if(BrowserApi.baseUrl(this).isEmpty()){url="https://duckduckgo.com/?q="+Uri.encode(q);current().view.loadUrl(url);current().url=url;current().loaded=true;return;}
             final String query=q;BrowserApi.search(this,query,(data,error)->{
                 if(error!=null){current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(query));return;}
-                current().internalPage=true;current().homePage=false;current().url="";current().view.loadDataWithBaseURL("https://aeges.search/",searchHtml(data,query),"text/html","UTF-8",null);
+                current().internalPage=true;current().homePage=false;current().internalAddress=query;current().url="";current().view.loadDataWithBaseURL("https://aeges.search/",searchHtml(data,query),"text/html","UTF-8",null);
             });return;
         }
         current().view.loadUrl(url);current().url=url;
