@@ -28,6 +28,8 @@ public final class MainActivity extends Activity {
     private PermissionRequest pendingWebPermission;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
+    private String pendingWebOrigin;
+    private ArrayList<String> pendingWebPermissionNames;
     private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
     private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab,loaded,readerMode,darkMode; }
     @Override public void onCreate(Bundle b) {
@@ -207,22 +209,32 @@ public final class MainActivity extends Activity {
             else {request.deny();return;}
         }
         String origin=request.getOrigin().toString();
+        for(String permission:needed)if("block".equals(db.permissionDecision(origin,permission))){request.deny();return;}
+        boolean allGranted=true;
+        for(String permission:needed)allGranted&=checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED;
+        boolean remembered=true;
+        for(String permission:needed)remembered&="allow".equals(db.permissionDecision(origin,permission));
+        if(allGranted&&remembered){request.grant(request.getResources());return;}
         new AlertDialog.Builder(this).setTitle("Website permission")
             .setMessage(origin+" wants to use "+(needed.size()>1?"your camera and microphone":needed.contains(Manifest.permission.CAMERA)?"your camera":"your microphone")+".")
-            .setNegativeButton("Block",(d,w)->request.deny())
+            .setNegativeButton("Block",(d,w)->{for(String permission:needed)db.setPermissionDecision(origin,permission,"block");request.deny();})
             .setPositiveButton("Allow",(d,w)->{
                 ArrayList<String> missing=new ArrayList<>();
                 for(String permission:needed)if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED)missing.add(permission);
-                if(missing.isEmpty()){request.grant(request.getResources());return;}
-                pendingWebPermission=request;requestPermissions(missing.toArray(new String[0]),WEB_PERMISSION_REQUEST);
+                if(missing.isEmpty()){for(String permission:needed)db.setPermissionDecision(origin,permission,"allow");request.grant(request.getResources());return;}
+                pendingWebPermission=request;pendingWebOrigin=origin;pendingWebPermissionNames=needed;
+                requestPermissions(missing.toArray(new String[0]),WEB_PERMISSION_REQUEST);
             }).show();
     }
     private void askLocationPermission(String origin,GeolocationPermissions.Callback callback){
+        String decision=db.permissionDecision(origin,Manifest.permission.ACCESS_FINE_LOCATION);
+        if("block".equals(decision)){callback.invoke(origin,false,false);return;}
+        if("allow".equals(decision)&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){callback.invoke(origin,true,false);return;}
         new AlertDialog.Builder(this).setTitle("Location permission")
             .setMessage(origin+" wants to access this device location.")
-            .setNegativeButton("Block",(d,w)->callback.invoke(origin,false,false))
+            .setNegativeButton("Block",(d,w)->{db.setPermissionDecision(origin,Manifest.permission.ACCESS_FINE_LOCATION,"block");callback.invoke(origin,false,false);})
             .setPositiveButton("Allow",(d,w)->{
-                if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){callback.invoke(origin,true,false);return;}
+                if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){db.setPermissionDecision(origin,Manifest.permission.ACCESS_FINE_LOCATION,"allow");callback.invoke(origin,true,false);return;}
                 pendingGeoOrigin=origin;pendingGeoCallback=callback;
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},GEO_PERMISSION_REQUEST);
             }).show();
@@ -232,10 +244,12 @@ public final class MainActivity extends Activity {
         if(requestCode==WEB_PERMISSION_REQUEST&&pendingWebPermission!=null){
             boolean granted=grantResults.length>0;
             for(int result:grantResults)granted&=result==PackageManager.PERMISSION_GRANTED;
+            if(pendingWebPermissionNames!=null)for(String permission:pendingWebPermissionNames)db.setPermissionDecision(pendingWebOrigin,permission,granted?"allow":"block");
             try{if(granted)pendingWebPermission.grant(pendingWebPermission.getResources());else pendingWebPermission.deny();}catch(Exception ignored){}
-            pendingWebPermission=null;
+            pendingWebPermission=null;pendingWebOrigin=null;pendingWebPermissionNames=null;
         }else if(requestCode==GEO_PERMISSION_REQUEST&&pendingGeoCallback!=null){
             boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;
+            db.setPermissionDecision(pendingGeoOrigin,Manifest.permission.ACCESS_FINE_LOCATION,granted?"allow":"block");
             pendingGeoCallback.invoke(pendingGeoOrigin,granted,false);pendingGeoCallback=null;pendingGeoOrigin=null;
         }
     }
