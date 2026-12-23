@@ -392,7 +392,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void showSettings(){
-        String[] opts={"Use desktop site","Search category","Clear browsing history","Clear browser cache","Cloudflare backend URL","Clear site permissions","Update ad-block filters"};
+        String[] opts={"Use desktop site","Search category","Clear browsing history","Clear browser cache","Cloudflare backend URL","Clear site permissions","Update ad-block filters","Cloudflare cache statistics","Clear Cloudflare cache"};
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
             if(w==0){boolean desktop=getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("desktop",false);desktop=!desktop;getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
             else if(w==1)showSearchCategoryDialog();
@@ -400,7 +400,9 @@ public final class MainActivity extends Activity {
             else if(w==3){for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
             else if(w==4)showBackendUrlDialog();
             else if(w==5){db.clearSitePermissions();toast("Saved site permissions cleared.");}
-            else AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
+            else if(w==6)AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
+            else if(w==7)showCacheStats();
+            else clearEdgeCache();
         }).show();
     }
 
@@ -442,6 +444,18 @@ public final class MainActivity extends Activity {
                 }catch(Exception e){toast("Unable to update add-on.");}
             }).setPositiveButton("Done",null).show();
         });
+    }
+    private void showCacheStats(){
+        BrowserApi.get(this,"/api/v1/cache/stats",(data,error)->{
+            if(error!=null){toast(error);return;}
+            org.json.JSONObject stats=data.optJSONObject("stats");if(stats==null){toast("Cache statistics unavailable.");return;}
+            String message="Hits: "+stats.optInt("hits")+"\nMisses: "+stats.optInt("misses")+"\nWrites: "+stats.optInt("writes")+"\nKnown keys: "+stats.optInt("known_keys")+"\nHit rate: "+Math.round(stats.optDouble("hit_rate")*100)+"%\n\n"+stats.optString("scope");
+            new AlertDialog.Builder(this).setTitle("Cloudflare cache statistics").setMessage(message).setPositiveButton("OK",null).show();
+        });
+    }
+    private void clearEdgeCache(){
+        new AlertDialog.Builder(this).setMessage("Clear Aeges-managed Cloudflare edge caches?").setNegativeButton("Cancel",null)
+            .setPositiveButton("Clear",(d,w)->BrowserApi.post(this,"/api/v1/cache/clear",new org.json.JSONObject(),(data,error)->toast(error==null?"Aeges edge caches cleared.":error))).show();
     }
     private void showSearchCategoryDialog(){
         String[] categories={"All","General","Programming","Academic","Books","News","Social","Education","Images","Videos"};
