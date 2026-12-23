@@ -35,14 +35,14 @@ export default {
       const limit=Number(url.searchParams.get("limit")||20);
       if(!["all","general","technology","science","programming","academic"].includes(category)) return json({error:"Unsupported news category."},400);
       if(!Number.isInteger(limit)||limit<1||limit>50) return json({error:"limit must be an integer from 1 to 50."},400);
-      const items=await getNews(category,limit);
+      const items=await getNews(category,limit,url.origin);
       return json({category,count:items.length,items});
     }
     if (url.pathname === API_PREFIX + "adblock/filters" && request.method === "GET") {
-      try { return await getAdBlockFilters(); } catch { return json({error:"Filter lists are temporarily unavailable."},502); }
+      try { return await getAdBlockFilters(url.origin); } catch { return json({error:"Filter lists are temporarily unavailable."},502); }
     }
     if (url.pathname === API_PREFIX + "news/trending" && request.method === "GET") {
-      return json({topics:await getTrending()});
+      return json({topics:await getTrending(url.origin)});
     }
     if (url.pathname === API_PREFIX + "search" && request.method === "GET") {
       const query = (url.searchParams.get("q") || "").trim();
