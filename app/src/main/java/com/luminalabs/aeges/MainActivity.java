@@ -90,8 +90,24 @@ public final class MainActivity extends Activity {
         String url;
         if(q.matches("(?i)^https?://.*"))url=q;
         else if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$"))url="https://"+q;
-        else url="https://duckduckgo.com/?q="+Uri.encode(q);
+        else {
+            if(BrowserApi.baseUrl(this).isEmpty()){url="https://duckduckgo.com/?q="+Uri.encode(q);current().view.loadUrl(url);current().url=url;return;}
+            final String query=q;BrowserApi.search(this,query,(data,error)->{
+                if(error!=null){current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(query));return;}
+                current().view.loadDataWithBaseURL(BrowserApi.baseUrl(this)+"/",searchHtml(data,query),"text/html","UTF-8",null);
+            });return;
+        }
         current().view.loadUrl(url);current().url=url;
+    }
+    private String escapeHtml(String value){
+        if(value==null)return "";return value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\\\"","&quot;").replace("'","&#39;");
+    }
+    private String searchHtml(org.json.JSONObject data,String query){
+        StringBuilder html=new StringBuilder("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><style>body{font:16px sans-serif;background:#10131b;color:#e8edf5;margin:0;padding:18px}h1{font-size:22px}article{padding:14px 0;border-bottom:1px solid #303746}a{color:#8ab4ff;font-size:18px;text-decoration:none}.url{color:#91a0b5;font-size:12px;word-break:break-all}.snippet{color:#c1cad7;line-height:1.45}</style></head><body><h1>Aeges search</h1><p>Results for <b>").append(escapeHtml(query)).append("</b></p>");
+        org.json.JSONArray results=data.optJSONArray("results");
+        if(results==null||results.length()==0)html.append("<p>No results returned. Try another search.</p>");
+        else for(int i=0;i<results.length();i++){org.json.JSONObject item=results.optJSONObject(i);if(item==null)continue;String link=item.optString("url");html.append("<article><a href='").append(escapeHtml(link)).append("'>").append(escapeHtml(item.optString("title"))).append("</a><p class='url'>").append(escapeHtml(item.optString("source"))).append(" · ").append(escapeHtml(link)).append("</p><p class='snippet'>").append(escapeHtml(item.optString("snippet"))).append("</p></article>");}
+        return html.append("</body></html>").toString();
     }
 
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
