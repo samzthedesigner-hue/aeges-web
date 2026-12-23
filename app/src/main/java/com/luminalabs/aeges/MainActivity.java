@@ -119,7 +119,8 @@ public final class MainActivity extends Activity {
             else if(which==1)showHistory();
             else if(which==2)showSavedRows("downloads","title","url");
             else if(which==3)showSavedRows("reading_list","title","url");
-            else if(which==4)showSettings();
+            else if(which==4)showNews();
+            else if(which==5)showSettings();
             else showAccount();
         }).show();
     }
