@@ -45,11 +45,14 @@ public final class BrowserApi {
         JSONObject body=new JSONObject();try{body.put("email",email);body.put("password",password);}catch(Exception ignored){}
         request(c,"POST","/api/v1/auth/register",body,false,cb);
     }
-    public static void registerDevice(Context c,Callback cb){
+    public static String deviceId(Context c){
         String androidId=android.provider.Settings.Secure.getString(c.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);
         if(androidId==null)androidId=java.util.UUID.randomUUID().toString();
         String userId=prefs(c).getString("user_id","");
-        String device=java.util.UUID.nameUUIDFromBytes((userId+":"+androidId).getBytes(StandardCharsets.UTF_8)).toString();
+        return java.util.UUID.nameUUIDFromBytes((userId+":"+androidId).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+    public static void registerDevice(Context c,Callback cb){
+        String device=deviceId(c);
         JSONObject body=new JSONObject();
         try{body.put("id",device);body.put("label",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL);}catch(Exception ignored){}
         request(c,"POST","/api/v1/devices",body,true,cb);
