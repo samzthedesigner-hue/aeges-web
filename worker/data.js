@@ -85,6 +85,12 @@ export async function handleData(request,env,path) {
     const rows=await env.DB.prepare("SELECT id,label,last_seen_at FROM devices WHERE user_id=? ORDER BY last_seen_at DESC").bind(session.user_id).all();
     return json({items:rows.results||[]});
   }
+  if(path.startsWith("/api/v1/devices/") && request.method==="DELETE") {
+    const id=idFrom(path,"/api/v1/devices/");
+    if(!id) return json({error:"Invalid device id."},400);
+    const result=await env.DB.prepare("DELETE FROM devices WHERE id=? AND user_id=?").bind(id,session.user_id).run();
+    return json({deleted:(result.meta?.changes||0)>0});
+  }
   if(path==="/api/v1/devices" && request.method==="POST") {
     const b=await bodyOf(request);
     if(!b||typeof b.id!=="string"||! /^[a-zA-Z0-9_-]{8,80}$/.test(b.id)||typeof b.label!=="string"||!b.label.trim()||b.label.length>120) return json({error:"Invalid device registration."},400);
