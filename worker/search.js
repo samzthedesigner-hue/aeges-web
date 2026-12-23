@@ -1,11 +1,11 @@
 const SOURCES = {
-  general: ["searx", "wikipedia", "wikidata", "archive", "hackernews"],
+  general: ["duckduckgo_html", "searx", "mojeek", "wikipedia", "wikidata", "archive", "hackernews"],
   programming: ["stackoverflow", "github", "hackernews", "devto", "npm", "pypi", "maven", "dockerhub", "gitlab", "crates", "rubygems", "nuget"],
-  academic: ["crossref", "openalex", "arxiv", "pubmed", "semantic_scholar", "doaj", "europe_pmc", "openaire"],
+  academic: ["crossref", "openalex", "arxiv", "pubmed", "semantic_scholar", "doaj", "europe_pmc", "openaire", "core", "paperity", "base"],
   books: ["openlibrary", "gutenberg", "google_books", "archive"],
   news: ["gdelt", "hackernews"],
-  social: ["reddit", "hackernews", "lobsters"],
-  education: ["wikipedia", "openalex", "gutenberg", "crossref"],
+  social: ["reddit", "hackernews", "lobsters", "mastodon"],
+  education: ["wikipedia", "openalex", "gutenberg", "crossref", "khanacademy", "coursera_public", "edx_public"],
   all: ["searx", "wikipedia", "wikidata", "archive", "hackernews", "github", "crossref"]
 };
 
@@ -157,6 +157,100 @@ const providers = {
       const url=metadata.relevantProject?.webresource?.url?.$||metadata.url?.$||"";
       return item(title,url,metadata.description?.$||"","openaire","academic",{year:metadata.date?.$});
     }).filter(Boolean);
+  },
+  async duckduckgo_html(q,n) {
+    const html=await getText("https://html.duckduckgo.com/html/?q="+enc(q));
+    const blocks=html.match(/<div[^>]*class=["'][^"']*result[^"']*["'][^>]*>[\\s\\S]*?<\\/div>/gi)||[];
+    const results=[];
+    for(const block of blocks){
+      const a=block.match(/<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      if(!a)continue;
+      let href=a[1];try{const parsed=new URL(href,"https://duckduckgo.com");const target=parsed.searchParams.get("uddg");if(target)href=target;}catch{}
+      const snippet=block.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
+      const result=item(clean(a[2]),href,snippet?clean(snippet[1]):"","duckduckgo","web");
+      if(result)results.push(result);if(results.length>=n)break;
+    }
+    return results;
+  },
+  async mojeek(q,n) {
+    const html=await getText("https://www.mojeek.com/search?q="+enc(q));
+    const blocks=html.match(/<li[^>]*class=["'][^"']*result[^"']*["'][^>]*>[\\s\\S]*?<\\/li>/gi)||[];
+    const results=[];
+    for(const block of blocks){
+      const a=block.match(/<h2[^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      if(!a)continue;
+      const snippet=block.match(/class=["'][^"']*\\bs\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
+      const result=item(clean(a[2]),a[1],snippet?clean(snippet[1]):"","mojeek","web");
+      if(result)results.push(result);if(results.length>=n)break;
+    }
+    return results;
+  },
+  async core(q,n) {
+    const d=await getJson("https://api.core.ac.uk/v3/search/works?q="+enc(q)+"&limit="+n);
+    return (d.results||[]).map(x=>item(x.title,x.downloadUrl||x.sourceUrl,x.abstract||"","core","academic_paper",{authors:(x.authors||[]).slice(0,5).map(a=>a.name),year:x.yearPublished})).filter(Boolean);
+  },
+  async paperity(q,n) {
+    const html=await getText("https://paperity.org/search/?q="+enc(q));
+    const blocks=html.match(/<[^>]+class=["'][^"']*paper-item[^"']*["'][^>]*>[\\s\\S]*?<\\/article>|<div[^>]+class=["'][^"']*paper-item[^"']*["'][^>]*>[\\s\\S]*?<\\/div>/gi)||[];
+    const results=[];
+    for(const block of blocks){
+      const a=block.match(/<h[23][^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      if(!a)continue;
+      const result=item(clean(a[2]),new URL(a[1],"https://paperity.org").href,clean(block),"paperity","academic_paper");
+      if(result)results.push(result);if(results.length>=n)break;
+    }
+    return results;
+  },
+  async base(q,n) {
+    const html=await getText("https://www.base-search.net/Search/Results?lookfor="+enc(q)+"&type=all");
+    const blocks=html.match(/<[^>]+class=["'][^"']*result-item[^"']*["'][^>]*>[\\s\\S]*?<\\/[^>]+>/gi)||[];
+    const results=[];
+    for(const block of blocks){
+      const a=block.match(/<(?:h3|a)[^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>|<a[^>]*href=["']([^"']+)["'][^>]*class=["'][^"']*title[^"']*["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      if(!a)continue;
+      const href=a[1]||a[3],title=a[2]||a[4];
+      const result=item(clean(title),new URL(href,"https://www.base-search.net").href,clean(block),"base","academic_paper");
+      if(result)results.push(result);if(results.length>=n)break;
+    }
+    return results;
+  },
+  async mastodon(q,n) {
+    for(const host of ["mastodon.social","mstdn.social","fosstodon.org"]){
+      try{
+        const d=await getJson("https://"+host+"/api/v2/search?q="+enc(q)+"&type=statuses&limit="+n);
+        const results=(d.statuses||[]).map(s=>item(s.account?.display_name||s.account?.username,s.url,clean(s.content),"mastodon","social",{username:s.account?.username,followers:s.account?.followers_count})).filter(Boolean);
+        if(results.length)return results;
+      }catch{}
+    }
+    return [];
+  },
+  async khanacademy(q,n) {
+    const d=await getJson("https://www.khanacademy.org/api/internal/search/scratchpads?query="+enc(q)+"&limit="+n);
+    return (d.scratchpads||[]).map(x=>item(x.title,new URL(x.url||"", "https://www.khanacademy.org").href,x.description,"khanacademy","education")).filter(Boolean);
+  },
+  async coursera_public(q,n) {
+    const html=await getText("https://www.coursera.org/search?query="+enc(q));
+    const blocks=html.match(/<[^>]+class=["'][^"']*card-container[^"']*["'][^>]*>[\\s\\S]*?<\\/[^>]+>/gi)||[];
+    const results=[];
+    for(const block of blocks){
+      const a=block.match(/<a[^>]*href=["']([^"']*\\/learn\\/[^"']*)["'][^>]*>/i),title=block.match(/<h[23][^>]*>([\\s\\S]*?)<\\/h[23]>/i);
+      if(!a||!title)continue;
+      const result=item(clean(title[1]),new URL(a[1],"https://www.coursera.org").href,clean(block),"coursera","education");
+      if(result)results.push(result);if(results.length>=n)break;
+    }
+    return results;
+  },
+  async edx_public(q,n) {
+    const html=await getText("https://www.edx.org/search?q="+enc(q));
+    const blocks=html.match(/<[^>]+class=["'][^"']*course-card[^"']*["'][^>]*>[\\s\\S]*?<\\/[^>]+>/gi)||[];
+    const results=[];
+    for(const block of blocks){
+      const a=block.match(/<a[^>]*href=["']([^"']*\\/course\\/[^"']*)["'][^>]*>/i),title=block.match(/<h[23][^>]*>([\\s\\S]*?)<\\/h[23]>|class=["'][^"']*course-title[^"']*["'][^>]*>([\\s\\S]*?)<\\//i);
+      if(!a||!title)continue;
+      const result=item(clean(title[1]||title[2]),new URL(a[1],"https://www.edx.org").href,clean(block),"edx","education");
+      if(result)results.push(result);if(results.length>=n)break;
+    }
+    return results;
   },
   async gdelt(q,n) {
     const d=await getJson("https://api.gdeltproject.org/api/v2/doc/doc?query="+enc(q)+"&mode=ArtList&format=json&maxrecords="+n);
