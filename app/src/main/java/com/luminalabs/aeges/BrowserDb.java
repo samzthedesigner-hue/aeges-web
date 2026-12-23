@@ -47,6 +47,6 @@ public final class BrowserDb extends SQLiteOpenHelper {
         byte[] encrypted=VaultCrypto.encrypt(new String(password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         ContentValues v=new ContentValues();v.put("origin",origin);v.put("username",username);v.put("secret_cipher",encrypted);v.put("iv_version",1);v.put("updated_at",System.currentTimeMillis());
         getWritableDatabase().insertWithOnConflict("password_vault",null,v,SQLiteDatabase.CONFLICT_REPLACE);
-        java.util.Arrays.fill(password,'\\0');java.util.Arrays.fill(encrypted,(byte)0);
+        java.util.Arrays.fill(password,'\0');java.util.Arrays.fill(encrypted,(byte)0);
     }
 }
