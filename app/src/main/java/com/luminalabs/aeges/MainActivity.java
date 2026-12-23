@@ -681,6 +681,6 @@ public final class MainActivity extends Activity {
         super.onResume();
         if(BrowserApi.isSignedIn(this)&&!BrowserApi.baseUrl(this).isEmpty()){BrowserApi.registerDevice(this,(data,error)->{});startDeviceHeartbeat();}
     }
-    @Override protected void onPause(){if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);saveTabs();super.onPause();}
-    @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
+    @Override protected void onPause(){if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);if(autocompleteTask!=null)autocompleteHandler.removeCallbacks(autocompleteTask);saveTabs();super.onPause();}
+    @Override protected void onDestroy(){if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);if(autocompleteTask!=null)autocompleteHandler.removeCallbacks(autocompleteTask);for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
 }
