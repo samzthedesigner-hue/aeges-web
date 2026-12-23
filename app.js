@@ -45,8 +45,8 @@ function closeTab(id) {
   if (index < 0) return;
   state.tabs.splice(index, 1);
   if (!state.tabs.length) createTab();
-  else if (state.activeId === id) { state.activeId = state.tabs[Math.max(0, index - 1)].id; render(); }
-  else render();
+  else if (state.activeId === id) { state.activeId = state.tabs[Math.max(0, index - 1)].id; renderTabs(); updateNavButtons(); }
+  else { renderTabs(); updateNavButtons(); }
 }
 function navigate(raw, options = {}) {
   const tab = activeTab(); if (!tab) return;
