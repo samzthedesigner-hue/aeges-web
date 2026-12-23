@@ -118,7 +118,8 @@ public final class MainActivity extends Activity {
             else if(which==1)showHistory();
             else if(which==2)showSavedRows("downloads","title","url");
             else if(which==3)showSavedRows("reading_list","title","url");
-            else if(which==4)showSettings();\n            else showAccount();
+            else if(which==4)showSettings();
+            else showAccount();
         }).show();
     }
     private void showSavedRows(String table,String titleCol,String urlCol){
@@ -127,7 +128,7 @@ public final class MainActivity extends Activity {
             BrowserApi.get(this,path,(data,error)->{
                 if(error!=null){toast(error);return;}
                 org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
-                if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\\n"+u);urls.add(u);}}
+                if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\n"+u);urls.add(u);}}
                 if(labels.isEmpty()){new AlertDialog.Builder(this).setMessage("Nothing saved here yet.").setPositiveButton("OK",null).show();return;}
                 new AlertDialog.Builder(this).setTitle(table.replace('_',' ')).setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setNegativeButton("Close",null).show();
             });return;
