@@ -627,11 +627,28 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Close",null).show();
         });
     }
+    private void showChangePasswordDialog(){
+        EditText oldPassword=new EditText(this),newPassword=new EditText(this),confirm=new EditText(this);
+        oldPassword.setSingleLine(true);oldPassword.setHint("Current password");oldPassword.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        newPassword.setSingleLine(true);newPassword.setHint("New password (12+ characters)");newPassword.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        confirm.setSingleLine(true);confirm.setHint("Confirm new password");confirm.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),0);form.addView(oldPassword);form.addView(newPassword);form.addView(confirm);
+        new AlertDialog.Builder(this).setTitle("Change password").setView(form).setNegativeButton("Cancel",null)
+            .setPositiveButton("Change",(d,w)->{
+                String next=newPassword.getText().toString();
+                if(!next.equals(confirm.getText().toString())){toast("New passwords do not match.");return;}
+                BrowserApi.changePassword(this,oldPassword.getText().toString(),next,(data,error)->toast(error==null?data.optString("message","Password changed."):error));
+            }).show();
+    }
     private void showAccount(){
         if(BrowserApi.isSignedIn(this)){
-            new AlertDialog.Builder(this).setTitle("Aeges account").setMessage("You are signed in on this device.")
-                .setNegativeButton("Close",null).setNeutralButton("Manage devices",(d,w)->showDevices())
-                .setPositiveButton("Sign out",(d,w)->BrowserApi.logout(this,(data,error)->{if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);toast(error==null?"Signed out":error);})).show();return;
+            String[] actions={"Manage devices","Change password","Sign out"};
+            new AlertDialog.Builder(this).setTitle("Aeges account").setMessage("You are signed in on this device.").setItems(actions,(d,w)->{
+                if(w==0)showDevices();
+                else if(w==1)showChangePasswordDialog();
+                else new AlertDialog.Builder(this).setMessage("Sign out of this device?").setNegativeButton("Cancel",null)
+                    .setPositiveButton("Sign out",(x,y)->BrowserApi.logout(this,(data,error)->{if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);toast(error==null?"Signed out":error);})).show();
+            }).setNegativeButton("Close",null).show();return;
         }
         EditText email=new EditText(this);email.setSingleLine(true);email.setHint("Email address");email.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Password (12+ characters)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
