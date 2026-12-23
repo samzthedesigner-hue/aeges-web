@@ -1,0 +1,150 @@
+const SOURCES = {
+  general: ["searx", "wikipedia", "wikidata", "archive", "hackernews"],
+  programming: ["stackoverflow", "github", "hackernews", "devto", "npm", "pypi"],
+  academic: ["crossref", "openalex", "arxiv", "pubmed"],
+  books: ["openlibrary", "gutenberg", "archive"],
+  news: ["gdelt", "hackernews"],
+  social: ["reddit", "hackernews", "lobsters"],
+  education: ["wikipedia", "openalex", "gutenberg", "crossref"],
+  all: ["searx", "wikipedia", "wikidata", "archive", "hackernews", "github", "crossref"]
+};
+
+const clean = (value, max = 500) => String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const validHttpUrl = (value) => {
+  try { const u = new URL(value); return u.protocol === "https:" || u.protocol === "http:"; }
+  catch { return false; }
+};
+function item(title, url, snippet, source, type = "web", metadata = {}) {
+  if (!title || !validHttpUrl(url)) return null;
+  return { title: clean(title, 240), url, snippet: clean(snippet, 400), source, type, ...(Object.keys(metadata).length ? { metadata } : {}) };
+}
+async function getJson(url, timeout = 7000) {
+  const response = await fetch(url, {
+    headers: { "accept": "application/json", "user-agent": "AegesBrowser/0.3 (+https://github.com/samzthedesigner-hue/aeges-web)" },
+    signal: AbortSignal.timeout(timeout)
+  });
+  if (!response.ok) throw new Error("upstream status " + response.status);
+  return response.json();
+}
+const enc = encodeURIComponent;
+const providers = {
+  async searx(q, n) {
+    for (const host of ["https://searx.be", "https://search.sapti.me", "https://searx.tiekoetter.com"]) {
+      try {
+        const d = await getJson(host + "/search?q=" + enc(q) + "&format=json");
+        return (d.results || []).slice(0,n).map(x => item(x.title,x.url,x.content,"searxng","web")).filter(Boolean);
+      } catch {}
+    }
+    return [];
+  },
+  async wikipedia(q,n) {
+    const d=await getJson("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch="+enc(q)+"&format=json&srlimit="+n+"&origin=*");
+    return (d.query?.search||[]).map(x=>item(x.title,"https://en.wikipedia.org/wiki/"+enc(x.title.replace(/ /g,"_")),x.snippet,"wikipedia","encyclopedia")).filter(Boolean);
+  },
+  async wikidata(q,n) {
+    const d=await getJson("https://www.wikidata.org/w/api.php?action=wbsearchentities&search="+enc(q)+"&language=en&format=json&limit="+n);
+    return (d.search||[]).map(x=>item(x.label,"https://www.wikidata.org/wiki/"+x.id,x.description,"wikidata","knowledge_graph")).filter(Boolean);
+  },
+  async archive(q,n) {
+    const d=await getJson("https://archive.org/advancedsearch.php?q="+enc(q)+"&fl[]=identifier&fl[]=title&fl[]=description&rows="+n+"&output=json");
+    return (d.response?.docs||[]).map(x=>item(x.title||x.identifier,"https://archive.org/details/"+enc(x.identifier),x.description,"internet_archive","archive")).filter(Boolean);
+  },
+  async stackoverflow(q,n) {
+    const d=await getJson("https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q="+enc(q)+"&site=stackoverflow&pagesize="+n);
+    return (d.items||[]).map(x=>item(x.title,x.link,x.tags?.join(", "),"stackoverflow","programming",{score:x.score,answered:x.is_answered,tags:x.tags})).filter(Boolean);
+  },
+  async github(q,n) {
+    const d=await getJson("https://api.github.com/search/repositories?q="+enc(q)+"&per_page="+n);
+    return (d.items||[]).map(x=>item(x.full_name,x.html_url,x.description,"github","code_repository",{stars:x.stargazers_count,language:x.language,forks:x.forks_count})).filter(Boolean);
+  },
+  async hackernews(q,n) {
+    const d=await getJson("https://hn.algolia.com/api/v1/search?query="+enc(q)+"&hitsPerPage="+n);
+    return (d.hits||[]).map(x=>item(x.title||x.story_title,x.url||"https://news.ycombinator.com/item?id="+x.objectID,x.story_text||x.comment_text,"hackernews","tech_news",{points:x.points,author:x.author,comments:x.num_comments})).filter(Boolean);
+  },
+  async devto(q,n) {
+    const d=await getJson("https://dev.to/api/articles?per_page="+n+"&tag="+enc(q));
+    return (d||[]).map(x=>item(x.title,x.url,x.description,"devto","blog",{author:x.user?.name,tags:x.tag_list,reactions:x.positive_reactions_count})).filter(Boolean);
+  },
+  async npm(q,n) {
+    const d=await getJson("https://registry.npmjs.org/-/v1/search?text="+enc(q)+"&size="+n);
+    return (d.objects||[]).map(x=>item(x.package?.name,"https://www.npmjs.com/package/"+enc(x.package?.name||""),x.package?.description,"npm","package",{version:x.package?.version})).filter(Boolean);
+  },
+  async pypi(q) {
+    const d=await getJson("https://pypi.org/pypi/"+enc(q)+"/json");
+    return [item(d.info?.name,d.info?.package_url,d.info?.summary,"pypi","package",{version:d.info?.version})].filter(Boolean);
+  },
+  async crossref(q,n) {
+    const d=await getJson("https://api.crossref.org/works?query="+enc(q)+"&rows="+n);
+    return (d.message?.items||[]).map(x=>item(x.title?.[0],x.URL,x.abstract,"crossref","academic",{published:x.published?.['date-parts']?.[0]?.join("-"),doi:x.DOI})).filter(Boolean);
+  },
+  async openalex(q,n) {
+    const d=await getJson("https://api.openalex.org/works?search="+enc(q)+"&per-page="+n);
+    return (d.results||[]).map(x=>item(x.title,x.doi||x.primary_location?.landing_page_url,x.abstract_inverted?Object.entries(x.abstract_inverted).flatMap(([w,ps])=>ps.map(p=>[p,w])).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(" "):"", "openalex","academic",{year:x.publication_year,cited_by:x.cited_by_count})).filter(Boolean);
+  },
+  async arxiv(q,n) {
+    const d=await getJson("https://export.arxiv.org/api/query?search_query=all:"+enc(q)+"&max_results="+n);
+    const xml=String(d);
+    return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(m=>{
+      const part=m[1], title=part.match(/<title>([\s\S]*?)<\/title>/)?.[1], link=part.match(/<id>([\s\S]*?)<\/id>/)?.[1], summary=part.match(/<summary>([\s\S]*?)<\/summary>/)?.[1];
+      return item(title,link,summary,"arxiv","academic");
+    }).filter(Boolean);
+  },
+  async pubmed(q,n) {
+    const d=await getJson("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax="+n+"&term="+enc(q));
+    return (d.esearchresult?.idlist||[]).map(id=>item("PubMed article "+id,"https://pubmed.ncbi.nlm.nih.gov/"+id+"/","Open PubMed record","pubmed","academic")).filter(Boolean);
+  },
+  async openlibrary(q,n) {
+    const d=await getJson("https://openlibrary.org/search.json?q="+enc(q)+"&limit="+n);
+    return (d.docs||[]).map(x=>item(x.title,"https://openlibrary.org"+x.key,[x.author_name?.join(", "),x.first_publish_year].filter(Boolean).join(" · "),"openlibrary","book")).filter(Boolean);
+  },
+  async gutenberg(q,n) {
+    const d=await getJson("https://gutendex.com/books/?search="+enc(q));
+    return (d.results||[]).slice(0,n).map(x=>item(x.title,"https://www.gutenberg.org/ebooks/"+x.id,x.authors?.map(a=>a.name).join(", "),"gutenberg","book")).filter(Boolean);
+  },
+  async gdelt(q,n) {
+    const d=await getJson("https://api.gdeltproject.org/api/v2/doc/doc?query="+enc(q)+"&mode=ArtList&format=json&maxrecords="+n);
+    return (d.articles||[]).map(x=>item(x.title,x.url,x.seendate,"gdelt","news",{domain:x.domain,language:x.language})).filter(Boolean);
+  },
+  async reddit(q,n) {
+    const d=await getJson("https://www.reddit.com/search.json?q="+enc(q)+"&limit="+n+"&sort=relevance");
+    return (d.data?.children||[]).map(x=>item(x.data?.title,"https://www.reddit.com"+x.data?.permalink,x.data?.selftext,"reddit","social",{score:x.data?.score,subreddit:x.data?.subreddit})).filter(Boolean);
+  },
+  async lobsters(q,n) {
+    const d=await getJson("https://lobste.rs/search.json?q="+enc(q));
+    return (d||[]).slice(0,n).map(x=>item(x.title,x.url||"https://lobste.rs/s/"+x.short_id,x.description,"lobsters","social",{score:x.score})).filter(Boolean);
+  }
+};
+
+function scoreResult(result, query) {
+  const terms=clean(query.toLowerCase()).split(/\s+/).filter(Boolean);
+  const title=result.title.toLowerCase(), snippet=result.snippet.toLowerCase();
+  const titleHits=terms.filter(t=>title.includes(t)).length;
+  const bodyHits=terms.filter(t=>snippet.includes(t)).length;
+  return (titleHits*3+bodyHits)+(result.metadata?.score||0)*0.001;
+}
+export async function search(query, type="all", limit=20) {
+  const selected=SOURCES[type]||SOURCES.general;
+  const perSource=Math.min(10,Math.max(3,limit));
+  const settled=await Promise.allSettled(selected.map(name=>providers[name](query,perSource)));
+  const combined=[];
+  for(let i=0;i<settled.length;i++) if(settled[i].status==="fulfilled") combined.push(...settled[i].value);
+  const unique=new Map();
+  for(const result of combined) {
+    const key=result.url.replace(/\/$/,"").toLowerCase();
+    if(!unique.has(key)) unique.set(key,result);
+  }
+  return [...unique.values()].map(r=>({...r,_score:scoreResult(r,query)})).sort((a,b)=>b._score-a._score)
+    .slice(0,limit).map(({_score,...r})=>r);
+}
+export async function autocomplete(query) {
+  const jobs=[
+    getJson("https://en.wikipedia.org/w/api.php?action=opensearch&search="+enc(query)+"&limit=6&namespace=0&format=json&origin=*").then(d=>(d[1]||[])),
+    getJson("https://api.duckduckgo.com/ac/?q="+enc(query)+"&type=list").then(d=>(d||[]).map(x=>x.phrase))
+  ];
+  const settled=await Promise.allSettled(jobs), seen=new Set(), suggestions=[];
+  for(const result of settled) if(result.status==="fulfilled") for(const value of result.value) {
+    const text=clean(value,160); const key=text.toLowerCase();
+    if(text && !seen.has(key)) {seen.add(key);suggestions.push(text);}
+  }
+  return suggestions.slice(0,10);
+}
