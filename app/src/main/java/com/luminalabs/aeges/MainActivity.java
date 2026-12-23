@@ -93,13 +93,21 @@ public final class MainActivity extends Activity {
         String q=raw.trim();if(q.isEmpty())return;
         if(q.matches("(?i)^https?://.*")){current().view.loadUrl(q);current().url=q;return;}
         if(q.matches("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$")){String u="https://"+q;current().view.loadUrl(u);current().url=u;return;}
-        if(api.isConfigured()){api.search(q,(data,error)->{if(error==null&&data!=null)showSearchResults(data);else current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(q));});}
+        if(api.isConfigured()){api.search(q,"all",(data,error)->{if(error==null&&data!=null)showSearchResults(data);else current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(q));});}
         else current().view.loadUrl("https://duckduckgo.com/?q="+Uri.encode(q));
     }
 
     private void showSearchPrompt(){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),dp(8),dp(18),dp(8));
         EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Search the web");input.setTextColor(0xff111111);
-        new AlertDialog.Builder(this).setTitle("AEGIS Meta-search").setView(input).setPositiveButton("Search",(d,w)->navigate(input.getText().toString())).setNegativeButton("Cancel",null).show();
+        Spinner category=new Spinner(this);String[] types={"all","general","programming","academic","books","social","news","education","images","videos"};
+        category.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,types));form.addView(input);form.addView(category);
+        new AlertDialog.Builder(this).setTitle("AEGIS Meta-search").setView(form).setPositiveButton("Search",(d,w)->{String q=input.getText().toString().trim(),type=String.valueOf(category.getSelectedItem());if(q.isEmpty())return;if(!api.isConfigured()){navigate(q);return;}api.search(q,type,(data,error)->{if(error!=null||data==null){toast("Meta-search failed: "+error);return;}if("images".equals(type)||"videos".equals(type))showMediaResults(data,type);else showSearchResults(data);});}).setNegativeButton("Cancel",null).show();
+    }
+    private void showMediaResults(org.json.JSONObject data,String type){
+        org.json.JSONArray rows=data.optJSONArray(type);StringBuilder h=new StringBuilder("<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px sans-serif;background:#10131b;color:#e8edf5;padding:14px}a{color:#8ab4ff}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}img{width:100%;height:140px;object-fit:cover;border-radius:8px}article{background:#202736;padding:8px;border-radius:8px}</style><h2>Aeges "+esc(type)+" search</h2><div class='grid'>");
+        if(rows!=null)for(int i=0;i<rows.length();i++){org.json.JSONObject x=rows.optJSONObject(i);if(x==null)continue;String url=x.optString("url"),image=x.optString("thumbnail",url);h.append("<article><a href='").append(esc(url)).append("'>");if("images".equals(type))h.append("<img src='").append(esc(image)).append("'>");h.append("<p>").append(esc(x.optString("title"))).append("</p></a></article>");}
+        h.append("</div>");current().view.loadDataWithBaseURL("https://aeges.app/",h.toString(),"text/html","UTF-8",null);current().title=type+" results";current().url="aeges://"+type;address.setText(type+" results");refreshTabs();
     }
     private String esc(String value){return value==null?"":value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");}
     private void showSearchResults(org.json.JSONObject data){
