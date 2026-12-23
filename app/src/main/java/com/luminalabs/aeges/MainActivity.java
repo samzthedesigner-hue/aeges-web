@@ -278,10 +278,18 @@ public final class MainActivity extends Activity {
             String path=table.equals("bookmarks")?"/api/v1/bookmarks":"/api/v1/reading-list";
             BrowserApi.get(this,path,(data,error)->{
                 if(error!=null){toast(error);return;}
-                org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
-                if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\n"+u);urls.add(u);}}
+                org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>(),ids=new ArrayList<>();
+                if(items!=null)for(int i=0;i<items.length();i++){org.json.JSONObject row=items.optJSONObject(i);if(row!=null){String u=row.optString("url");labels.add(row.optString("title",u)+"\n"+u);urls.add(u);ids.add(row.optString("id"));}}
                 if(labels.isEmpty()){new AlertDialog.Builder(this).setMessage("Nothing saved here yet.").setPositiveButton("OK",null).show();return;}
-                new AlertDialog.Builder(this).setTitle(table.replace('_',' ')).setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setNegativeButton("Close",null).show();
+                AlertDialog dialog=new AlertDialog.Builder(this).setTitle(table.replace('_',' ')).setItems(labels.toArray(new String[0]),(d,w)->navigate(urls.get(w))).setNegativeButton("Close",null).create();
+                dialog.setOnShowListener(shown->dialog.getListView().setOnItemLongClickListener((parent,view,position,itemId)->{
+                    String id=ids.get(position);
+                    new AlertDialog.Builder(this).setMessage("Remove this saved page?").setNegativeButton("Cancel",null)
+                        .setPositiveButton("Remove",(confirm,which)->BrowserApi.delete(this,path+"/"+id,(result,err)->{
+                            if(err!=null)toast(err);else{toast("Removed.");dialog.dismiss();showSavedRows(table,titleCol,urlCol);}
+                        })).show();return true;
+                }));
+                dialog.show();
             });return;
         }
         Cursor cur=null;ArrayList<String> labels=new ArrayList<>(),urls=new ArrayList<>();
