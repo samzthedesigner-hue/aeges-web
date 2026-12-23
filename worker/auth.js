@@ -35,7 +35,7 @@ export async function checkRateLimit(request, env, scope, maximum) {
   const key=await digest(scope+":"+ip);
   const now=Math.floor(Date.now()/1000), window=900, cutoff=now-window;
   await env.DB.prepare("INSERT INTO auth_rate_limits(rate_key,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN auth_rate_limits.window_started_at <= ? THEN 1 ELSE auth_rate_limits.attempts+1 END, window_started_at=CASE WHEN auth_rate_limits.window_started_at <= ? THEN excluded.window_started_at ELSE auth_rate_limits.window_started_at END")
-    .bind(key,cutoff,cutoff,cutoff).run();
+    .bind(key,now,cutoff,cutoff).run();
   const row=await env.DB.prepare("SELECT attempts FROM auth_rate_limits WHERE rate_key=?").bind(key).first();
   return (row?.attempts||0)<=maximum;
 }
