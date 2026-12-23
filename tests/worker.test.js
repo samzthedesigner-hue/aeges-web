@@ -136,3 +136,20 @@ test("ad-block endpoint returns validated domains from the filter source", async
     assert.ok(!body.domains.includes("0.0.0.0"));
   } finally {globalThis.fetch=originalFetch;}
 });
+
+test("site safety endpoint reports a known phishing URL", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async(input)=>{
+    const url=new URL(String(input));
+    if(url.hostname==="openphish.com")return new Response("https://phish.example/login\n");
+    if(url.hostname==="urlhaus-api.abuse.ch")return Response.json({query_status:"no_results"});
+    return new Response("unexpected",{status:500});
+  };
+  try{
+    const response=await worker.fetch(new Request("https://browser.example/api/v1/security/check-url",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://phish.example/login"})}),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.safe,false);
+    assert.equal(body.status,"known_malicious");
+  }finally{globalThis.fetch=originalFetch;}
+});
