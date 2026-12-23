@@ -33,11 +33,11 @@ public final class BrowserApi {
         catch(Exception ignored){}
     }
     public static boolean isSignedIn(Context c){return !token(c).isEmpty();}
-    public static void clearSession(Context c){prefs(c).edit().remove("token").apply();}
+    public static void clearSession(Context c){prefs(c).edit().remove("token").remove("user_id").apply();}
     public static void login(Context c,String email,String password,Callback cb){
         JSONObject body=new JSONObject();try{body.put("email",email);body.put("password",password);}catch(Exception ignored){}
         request(c,"POST","/api/v1/auth/login",body,false,(data,error)->{
-            if(error==null){String t=data.optString("access_token","");if(!t.isEmpty())saveToken(c,t);else error="The server did not return a session token.";}
+            if(error==null){String t=data.optString("access_token","");if(!t.isEmpty()){saveToken(c,t);prefs(c).edit().putString("user_id",data.optJSONObject("user")!=null?data.optJSONObject("user").optString("id",""):"").apply();}else error="The server did not return a session token.";}
             cb.onComplete(data,error);
         });
     }
@@ -46,8 +46,10 @@ public final class BrowserApi {
         request(c,"POST","/api/v1/auth/register",body,false,cb);
     }
     public static void registerDevice(Context c,Callback cb){
-        String device=android.provider.Settings.Secure.getString(c.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);
-        if(device==null||device.length()<8)device=java.util.UUID.randomUUID().toString();
+        String androidId=android.provider.Settings.Secure.getString(c.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);
+        if(androidId==null)androidId=java.util.UUID.randomUUID().toString();
+        String userId=prefs(c).getString("user_id","");
+        String device=java.util.UUID.nameUUIDFromBytes((userId+":"+androidId).getBytes(StandardCharsets.UTF_8)).toString();
         JSONObject body=new JSONObject();
         try{body.put("id",device);body.put("label",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL);}catch(Exception ignored){}
         request(c,"POST","/api/v1/devices",body,true,cb);
