@@ -416,10 +416,32 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Aeges Cloudflare backend").setMessage("Enter the HTTPS URL of your deployed Aeges Worker.").setView(input)
             .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String value=input.getText().toString().trim();if(!value.isEmpty()&&!value.matches("(?i)^https://[^/]+/?$")){toast("Enter a valid HTTPS Worker origin.");return;}BrowserApi.setBaseUrl(this,value);if(BrowserApi.isSignedIn(this)){BrowserApi.registerDevice(this,(data,error)->{});refreshAddonSettings();}AdBlocker.update(this,(count,error)->{});toast("Backend URL saved.");}).show();
     }
+    private void showDevices(){
+        BrowserApi.get(this,"/api/v1/devices",(data,error)->{
+            if(error!=null){toast(error);return;}
+            org.json.JSONArray items=data.optJSONArray("items");ArrayList<String> labels=new ArrayList<>(),ids=new ArrayList<>();
+            if(items!=null)for(int i=0;i<items.length();i++){
+                org.json.JSONObject row=items.optJSONObject(i);if(row==null)continue;
+                String id=row.optString("id"),label=row.optString("label","Android device");
+                long seen=row.optLong("last_seen_at",0);
+                boolean current=id.equals(BrowserApi.deviceId(this));
+                labels.add(label+(current?" · This device":"")+"
+Last seen: "+(seen>0?new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(seen*1000L)):"Unknown"));
+                ids.add(id);
+            }
+            if(labels.isEmpty()){toast("No registered devices.");return;}
+            new AlertDialog.Builder(this).setTitle("Aeges devices").setItems(labels.toArray(new String[0]),(dialog,which)->{
+                String id=ids.get(which);if(id.equals(BrowserApi.deviceId(this))){toast("This is the current device.");return;}
+                new AlertDialog.Builder(this).setMessage("Remove this device from your Aeges account?").setNegativeButton("Cancel",null)
+                    .setPositiveButton("Remove",(d,w)->BrowserApi.delete(this,"/api/v1/devices/"+id,(result,err)->toast(err==null?"Device removed":err))).show();
+            }).setNegativeButton("Close",null).show();
+        });
+    }
     private void showAccount(){
         if(BrowserApi.isSignedIn(this)){
             new AlertDialog.Builder(this).setTitle("Aeges account").setMessage("You are signed in on this device.")
-                .setNegativeButton("Close",null).setPositiveButton("Sign out",(d,w)->BrowserApi.logout(this,(data,error)->toast(error==null?"Signed out":error))).show();return;
+                .setNegativeButton("Close",null).setNeutralButton("Manage devices",(d,w)->showDevices())
+                .setPositiveButton("Sign out",(d,w)->BrowserApi.logout(this,(data,error)->toast(error==null?"Signed out":error))).show();return;
         }
         EditText email=new EditText(this);email.setSingleLine(true);email.setHint("Email address");email.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Password (12+ characters)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
