@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     private String pendingWebOrigin;
     private ArrayList<String> pendingWebPermissionNames;
     private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
-    private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab,loaded,readerMode,darkMode; }
+    private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab,loaded,readerMode,darkMode,homePage; }
     @Override public void onCreate(Bundle b) {
         super.onCreate(b); db=new BrowserDb(this); AdBlocker.loadCache(this); buildUi(); AdBlocker.setEnabled(getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_ad_blocker",true)); restoreTabs(); if(!BrowserApi.baseUrl(this).isEmpty())AdBlocker.update(this,(count,error)->{}); if(BrowserApi.isSignedIn(this)){BrowserApi.registerDevice(this,(data,error)->{});refreshAddonSettings();}
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
@@ -105,8 +105,8 @@ public final class MainActivity extends Activity {
                 if(AdBlocker.shouldBlock(r.getUrl().toString()))return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));
                 return super.shouldInterceptRequest(v,r);
             }
-            @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.loaded=true;t.url=url;if(active==tabs.indexOf(t))address.setText(url);}
-            @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_dark_mode",false))applyDarkMode(t,true);if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
+            @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.loaded=true;t.homePage=url.startsWith("https://aeges.home/");t.url=t.homePage?"":url;if(active==tabs.indexOf(t))address.setText(t.url);}
+            @Override public void onPageFinished(WebView v,String url){t.homePage=url.startsWith("https://aeges.home/");t.url=t.homePage?"":url;t.title=t.homePage?"Aeges Browser":(v.getTitle()==null?url:v.getTitle());if(!t.privateTab&&!t.homePage){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(!t.homePage&&getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_dark_mode",false))applyDarkMode(t,true);if(active==tabs.indexOf(t)){address.setText(t.url);refreshTabs();}}
         });
         t.view.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest request){runOnUiThread(()->askWebPermission(request));}
@@ -130,7 +130,7 @@ public final class MainActivity extends Activity {
             android.content.ContentValues record=new android.content.ContentValues();record.put("title",reqTitle(url,disposition,mime));record.put("url",url);record.put("status","queued");record.put("created_at",System.currentTimeMillis());db.getWritableDatabase().insert("downloads",null,record);
             toast("Download queued");
         });
-        tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));refreshTabs();
+        tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));refreshTabs();showHomePage(t);
     }
     private void refreshTabs(){
         tabsBar.removeAllViews();
