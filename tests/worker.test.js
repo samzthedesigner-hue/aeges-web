@@ -212,3 +212,9 @@ test("all-category metasearch fans out across the configured public adapters", a
     assert.ok(hosts.size>=25);
   }finally{globalThis.fetch=originalFetch;}
 });
+
+test("search history requires an authenticated account", async () => {
+  const db={prepare:()=>({bind:()=>({first:async()=>null})})};
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/search/history"),{...env,DB:db});
+  assert.equal(response.status,401);
+});
