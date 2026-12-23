@@ -9,10 +9,11 @@ import android.widget.*;
 import android.net.Uri;
 
 public final class PrivateBrowserActivity extends Activity {
+    private static boolean privateSuffixConfigured=false;
     private WebView web;
     private EditText address;
     @Override public void onCreate(Bundle state) {
-        if(Build.VERSION.SDK_INT>=28) WebView.setDataDirectorySuffix("aeges-private");
+        if(Build.VERSION.SDK_INT>=28&&!privateSuffixConfigured){WebView.setDataDirectorySuffix("aeges-private");privateSuffixConfigured=true;}
         super.onCreate(state);
         AdBlocker.loadCache(this);AdBlocker.setEnabled(getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("addon_ad_blocker",true));
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff171326);
