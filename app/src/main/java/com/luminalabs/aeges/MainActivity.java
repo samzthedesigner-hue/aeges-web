@@ -176,7 +176,8 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Sign in",(d,w)->BrowserApi.login(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->toast(error==null?"Signed in to Aeges":error)))
             .setNeutralButton("Create account",(d,w)->BrowserApi.register(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->toast(error==null?"Account created. Sign in to continue.":error))).show();
     }
-\n    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1){viewport.removeView(t.view);tabs.remove(active);active=Math.max(0,active-1);viewport.addView(current().view);refreshTabs();}else super.onBackPressed();}
     @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
 }
