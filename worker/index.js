@@ -36,7 +36,7 @@ export default {
     if (url.pathname === API_PREFIX + "cache/stats" || url.pathname === API_PREFIX + "cache/clear") return handleCache(request,env,url.pathname,url.origin);
     if (["/api/v1/bookmarks","/api/v1/history","/api/v1/reading-list","/api/v1/devices"].some(p => url.pathname === p || url.pathname.startsWith(p + "/"))) return handleData(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "health" && (request.method === "GET" || request.method === "HEAD")) {
-      return json({ ok: true, service: "aeges-browser-api", version: "0.3.0", timestamp: new Date().toISOString(), database: Boolean(env.DB) });
+      return json({ ok: true, service: "aeges-browser-api", version: "0.4.0", timestamp: new Date().toISOString(), database: Boolean(env.DB) });
     }
     if (url.pathname === API_PREFIX + "news" && request.method === "GET") {
       const category=(url.searchParams.get("category")||"all").toLowerCase();
