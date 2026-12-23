@@ -30,7 +30,7 @@ function validEmail(email) {
 function validPassword(password) {
   return typeof password === "string" && password.length >= 12 && password.length <= 256;
 }
-async function requireSession(request, env) {
+export async function requireSession(request, env) {
   const header = request.headers.get("authorization") || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token || token.length > 128) return null;
