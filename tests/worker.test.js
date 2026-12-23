@@ -153,3 +153,9 @@ test("site safety endpoint reports a known phishing URL", async () => {
     assert.equal(body.status,"known_malicious");
   }finally{globalThis.fetch=originalFetch;}
 });
+
+test("add-on catalogue requires an authenticated account", async () => {
+  const db={prepare:()=>({bind:()=>({first:async()=>null})})};
+  const response=await worker.fetch(new Request("https://browser.example/api/v1/addons"),{...env,DB:db});
+  assert.equal(response.status,401);
+});
