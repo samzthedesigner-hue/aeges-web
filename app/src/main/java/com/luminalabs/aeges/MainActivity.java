@@ -223,7 +223,8 @@ public final class MainActivity extends Activity {
             if(w==0){boolean desktop=getPreferences(0).getBoolean("desktop",false);desktop=!desktop;getPreferences(0).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
             else if(w==1){BrowserApi.delete(this,"/api/v1/history",(data,error)->toast(error==null?"History cleared":error));}
             else if(w==2){for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
-            else if(w==3)showBackendUrlDialog();\n            else AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
+            else if(w==3)showBackendUrlDialog();
+            else AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
         }).show();
     }
 
