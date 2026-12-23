@@ -157,13 +157,13 @@ const providers = {
   },
   async duckduckgo_html(q,n) {
     const html=await getText("https://html.duckduckgo.com/html/?q="+enc(q));
-    const blocks=html.match(/<div[^>]*class=["'][^"']*result[^"']*["'][^>]*>[\\s\\S]*?<\\/div>/gi)||[];
+    const blocks=html.match(/<div[^>]*class=["'][^"']*result[^"']*["'][^>]*>[\s\S]*?<\/div>/gi)||[];
     const results=[];
     for(const block of blocks){
-      const a=block.match(/<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      const a=block.match(/<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
       if(!a)continue;
       let href=a[1];try{const parsed=new URL(href,"https://duckduckgo.com");const target=parsed.searchParams.get("uddg");if(target)href=target;}catch{}
-      const snippet=block.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
+      const snippet=block.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i);
       const result=item(clean(a[2]),href,snippet?clean(snippet[1]):"","duckduckgo","web");
       if(result)results.push(result);if(results.length>=n)break;
     }
@@ -171,12 +171,12 @@ const providers = {
   },
   async mojeek(q,n) {
     const html=await getText("https://www.mojeek.com/search?q="+enc(q));
-    const blocks=html.match(/<li[^>]*class=["'][^"']*result[^"']*["'][^>]*>[\\s\\S]*?<\\/li>/gi)||[];
+    const blocks=html.match(/<li[^>]*class=["'][^"']*result[^"']*["'][^>]*>[\s\S]*?<\/li>/gi)||[];
     const results=[];
     for(const block of blocks){
-      const a=block.match(/<h2[^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      const a=block.match(/<h2[^>]*>\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
       if(!a)continue;
-      const snippet=block.match(/class=["'][^"']*\\bs\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
+      const snippet=block.match(/class=["'][^"']*\bs\b[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i);
       const result=item(clean(a[2]),a[1],snippet?clean(snippet[1]):"","mojeek","web");
       if(result)results.push(result);if(results.length>=n)break;
     }
@@ -188,10 +188,10 @@ const providers = {
   },
   async paperity(q,n) {
     const html=await getText("https://paperity.org/search/?q="+enc(q));
-    const blocks=html.match(/<[^>]+class=["'][^"']*paper-item[^"']*["'][^>]*>[\\s\\S]*?<\\/article>|<div[^>]+class=["'][^"']*paper-item[^"']*["'][^>]*>[\\s\\S]*?<\\/div>/gi)||[];
+    const blocks=html.match(/<[^>]+class=["'][^"']*paper-item[^"']*["'][^>]*>[\s\S]*?<\/article>|<div[^>]+class=["'][^"']*paper-item[^"']*["'][^>]*>[\s\S]*?<\/div>/gi)||[];
     const results=[];
     for(const block of blocks){
-      const a=block.match(/<h[23][^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      const a=block.match(/<h[23][^>]*>\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
       if(!a)continue;
       const result=item(clean(a[2]),new URL(a[1],"https://paperity.org").href,clean(block),"paperity","academic_paper");
       if(result)results.push(result);if(results.length>=n)break;
@@ -200,10 +200,10 @@ const providers = {
   },
   async base(q,n) {
     const html=await getText("https://www.base-search.net/Search/Results?lookfor="+enc(q)+"&type=all");
-    const blocks=html.match(/<[^>]+class=["'][^"']*result-item[^"']*["'][^>]*>[\\s\\S]*?<\\/[^>]+>/gi)||[];
+    const blocks=html.match(/<[^>]+class=["'][^"']*result-item[^"']*["'][^>]*>[\s\S]*?<\/[^>]+>/gi)||[];
     const results=[];
     for(const block of blocks){
-      const a=block.match(/<(?:h3|a)[^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>|<a[^>]*href=["']([^"']+)["'][^>]*class=["'][^"']*title[^"']*["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      const a=block.match(/<(?:h3|a)[^>]*>\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>|<a[^>]*href=["']([^"']+)["'][^>]*class=["'][^"']*title[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
       if(!a)continue;
       const href=a[1]||a[3],title=a[2]||a[4];
       const result=item(clean(title),new URL(href,"https://www.base-search.net").href,clean(block),"base","academic_paper");
@@ -223,10 +223,10 @@ const providers = {
   },
   async coursera_public(q,n) {
     const html=await getText("https://www.coursera.org/search?query="+enc(q));
-    const blocks=html.match(/<[^>]+class=["'][^"']*card-container[^"']*["'][^>]*>[\\s\\S]*?<\\/[^>]+>/gi)||[];
+    const blocks=html.match(/<[^>]+class=["'][^"']*card-container[^"']*["'][^>]*>[\s\S]*?<\/[^>]+>/gi)||[];
     const results=[];
     for(const block of blocks){
-      const a=block.match(/<a[^>]*href=["']([^"']*\\/learn\\/[^"']*)["'][^>]*>/i),title=block.match(/<h[23][^>]*>([\\s\\S]*?)<\\/h[23]>/i);
+      const a=block.match(/<a[^>]*href=["']([^"']*\/learn\/[^"']*)["'][^>]*>/i),title=block.match(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/i);
       if(!a||!title)continue;
       const result=item(clean(title[1]),new URL(a[1],"https://www.coursera.org").href,clean(block),"coursera","education");
       if(result)results.push(result);if(results.length>=n)break;
@@ -235,10 +235,10 @@ const providers = {
   },
   async edx_public(q,n) {
     const html=await getText("https://www.edx.org/search?q="+enc(q));
-    const blocks=html.match(/<[^>]+class=["'][^"']*course-card[^"']*["'][^>]*>[\\s\\S]*?<\\/[^>]+>/gi)||[];
+    const blocks=html.match(/<[^>]+class=["'][^"']*course-card[^"']*["'][^>]*>[\s\S]*?<\/[^>]+>/gi)||[];
     const results=[];
     for(const block of blocks){
-      const a=block.match(/<a[^>]*href=["']([^"']*\\/course\\/[^"']*)["'][^>]*>/i),title=block.match(/<h[23][^>]*>([\\s\\S]*?)<\\/h[23]>|class=["'][^"']*course-title[^"']*["'][^>]*>([\\s\\S]*?)<\\//i);
+      const a=block.match(/<a[^>]*href=["']([^"']*\/course\/[^"']*)["'][^>]*>/i),title=block.match(/<h[23][^>]*>([\s\S]*?)<\/h[23]>|class=["'][^"']*course-title[^"']*["'][^>]*>([\s\S]*?)<\//i);
       if(!a||!title)continue;
       const result=item(clean(title[1]||title[2]),new URL(a[1],"https://www.edx.org").href,clean(block),"edx","education");
       if(result)results.push(result);if(results.length>=n)break;
