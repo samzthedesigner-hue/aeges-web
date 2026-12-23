@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
     private final ArrayList<Tab> tabs=new ArrayList<>();
     private int active=0;
     private BrowserDb db;
+    private ValueCallback<Uri[]> pendingFileChooser;
     private PermissionRequest pendingWebPermission;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
@@ -74,6 +75,12 @@ public final class MainActivity extends Activity {
         t.view.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest request){runOnUiThread(()->askWebPermission(request));}
             @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){runOnUiThread(()->askLocationPermission(origin,callback));}
+            @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+                if(pendingFileChooser!=null)pendingFileChooser.onReceiveValue(null);
+                pendingFileChooser=callback;
+                try{startActivityForResult(params.createIntent(),73);return true;}
+                catch(Exception e){pendingFileChooser=null;callback.onReceiveValue(null);return false;}
+            }
             @Override public boolean onCreateWindow(WebView view,boolean dialog,boolean gesture,android.os.Message resultMsg){return false;}
         });
         t.view.setDownloadListener((url,ua,disposition,mime,length)->{
@@ -239,6 +246,13 @@ public final class MainActivity extends Activity {
     }
 
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==73&&pendingFileChooser!=null){
+            Uri[] results=WebChromeClient.FileChooserParams.parseResult(resultCode,data);
+            pendingFileChooser.onReceiveValue(results);pendingFileChooser=null;
+        }
+    }
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1){viewport.removeView(t.view);tabs.remove(active);active=Math.max(0,active-1);viewport.addView(current().view);refreshTabs();}else super.onBackPressed();}
     @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
 }
