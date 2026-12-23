@@ -483,7 +483,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Crawl a topic").setView(input).setNegativeButton("Cancel",null)
             .setPositiveButton("Start",(d,w)->{
                 String topic=input.getText().toString().trim();if(topic.isEmpty()){toast("Enter a topic.");return;}
-                try{org.json.JSONObject body=new org.json.JSONObject();body.put("topic",topic);body.put("max_pages",3);
+                try{org.json.JSONObject body=new org.json.JSONObject();body.put("topic",topic);body.put("max_pages",2);
                     BrowserApi.post(this,"/api/v1/crawl/topic",body,(result,error)->toast(error==null?"Topic crawl indexed "+result.optInt("pages_crawled")+" pages":error));
                 }catch(Exception e){toast("Unable to start topic crawl.");}
             }).show();
