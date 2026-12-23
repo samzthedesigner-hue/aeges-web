@@ -392,16 +392,17 @@ public final class MainActivity extends Activity {
         });
     }
     private void showSettings(){
-        String[] opts={"Use desktop site","Search category","Clear browsing history","Clear browser cache","Cloudflare backend URL","Clear site permissions","Update ad-block filters","Cloudflare cache statistics","Clear Cloudflare cache"};
+        String[] opts={"Use desktop site","Search category","Clear browsing history","Clear browser cache","Clear cookies and site data","Cloudflare backend URL","Clear site permissions","Update ad-block filters","Cloudflare cache statistics","Clear Cloudflare cache"};
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
             if(w==0){boolean desktop=getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).getBoolean("desktop",false);desktop=!desktop;getSharedPreferences("aeges_browser_settings",MODE_PRIVATE).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
             else if(w==1)showSearchCategoryDialog();
             else if(w==2)BrowserApi.delete(this,"/api/v1/history",(data,error)->toast(error==null?"History cleared":error));
             else if(w==3){for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
-            else if(w==4)showBackendUrlDialog();
-            else if(w==5){db.clearSitePermissions();toast("Saved site permissions cleared.");}
-            else if(w==6)AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
-            else if(w==7)showCacheStats();
+            else if(w==4)clearCookiesAndSiteData();
+            else if(w==5)showBackendUrlDialog();
+            else if(w==6){db.clearSitePermissions();toast("Saved site permissions cleared.");}
+            else if(w==7)AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
+            else if(w==8)showCacheStats();
             else clearEdgeCache();
         }).show();
     }
@@ -444,6 +445,16 @@ public final class MainActivity extends Activity {
                 }catch(Exception e){toast("Unable to update add-on.");}
             }).setPositiveButton("Done",null).show();
         });
+    }
+    private void clearCookiesAndSiteData(){
+        new AlertDialog.Builder(this).setMessage("Clear cookies, cached site data, form data and browsing history on this device?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{
+                CookieManager.getInstance().removeAllCookies(value->{CookieManager.getInstance().flush();});
+                android.webkit.WebStorage.getInstance().deleteAllData();
+                for(Tab tab:tabs){tab.view.clearCache(true);tab.view.clearFormData();tab.view.clearHistory();}
+                db.clearSitePermissions();
+                BrowserApi.delete(this,"/api/v1/history",(data,error)->toast(error==null?"Cookies, site data and history cleared.":"Device data cleared; history sync failed: "+error));
+            }).show();
     }
     private void showCacheStats(){
         BrowserApi.get(this,"/api/v1/cache/stats",(data,error)->{
