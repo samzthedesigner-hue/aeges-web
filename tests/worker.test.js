@@ -142,7 +142,7 @@ test("site safety endpoint reports a known phishing URL", async () => {
   globalThis.fetch=async(input)=>{
     const url=new URL(String(input));
     if(url.hostname==="openphish.com")return new Response("https://phish.example/login\n");
-    if(url.hostname==="urlhaus-api.abuse.ch")return Response.json({query_status:"no_results"});
+    if(url.hostname==="raw.githubusercontent.com")return new Response("phish.example\n");
     return new Response("unexpected",{status:500});
   };
   try{
