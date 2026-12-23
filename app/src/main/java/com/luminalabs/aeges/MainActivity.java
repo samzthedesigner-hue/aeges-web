@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
     private PermissionRequest pendingWebPermission;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
+    private boolean restoringTabs=false;
     private String pendingWebOrigin;
     private ArrayList<String> pendingWebPermissionNames;
     private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
@@ -130,7 +131,7 @@ public final class MainActivity extends Activity {
             android.content.ContentValues record=new android.content.ContentValues();record.put("title",reqTitle(url,disposition,mime));record.put("url",url);record.put("status","queued");record.put("created_at",System.currentTimeMillis());db.getWritableDatabase().insert("downloads",null,record);
             toast("Download queued");
         });
-        tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));refreshTabs();showHomePage(t);
+        tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));refreshTabs();if(!restoringTabs)showHomePage(t);
     }
     private void showHomePage(Tab tab){
         Runnable fallback=()->renderHomePage(tab,null);
@@ -187,9 +188,11 @@ public final class MainActivity extends Activity {
             }
         }catch(Exception ignored){}finally{if(saved!=null)saved.close();}
         if(urls.isEmpty()){newTab(false);return;}
+        restoringTabs=true;
         for(int i=0;i<urls.size()&&i<20;i++){
             newTab(false);Tab t=current();t.url=urls.get(i);t.title=titles.get(i);t.loaded=false;
         }
+        restoringTabs=false;
         active=Math.min(selected,tabs.size()-1);selectTab(active);
     }
     private void saveTabs(){
