@@ -47,6 +47,8 @@ db.execute("INSERT INTO addon_permissions(user_id,addon_id,permission,granted_at
            (uid, "ad-blocker", "blockContent", now))
 db.execute("INSERT INTO auth_sessions(id,user_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?)",
            ("auth-session-1", uid, "token-hash", now, now + 3600))
+columns = {row[1] for row in db.execute("PRAGMA table_info(download_jobs)")}
+assert {"file_type", "progress", "upload_id", "parts_json"}.issubset(columns)
 db.commit()
 
 assert db.execute("SELECT COUNT(*) FROM crawl_fts WHERE crawl_fts MATCH 'Example'").fetchone()[0] == 1

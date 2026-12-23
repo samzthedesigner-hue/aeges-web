@@ -80,6 +80,9 @@ public final class AegesApiClient {
     public void checkUrl(String url,Callback cb){try{request("POST","/api/v1/security/check-url",new JSONObject().put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void saveReadingList(String title,String url,Callback cb){try{request("POST","/api/v1/reading-list",new JSONObject().put("title",title).put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void startCloudDownload(String url,Callback cb){try{request("POST","/api/v1/downloads",new JSONObject().put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void cloudDownloads(Callback cb){request("GET","/api/v1/downloads",null,cb);}
+    public void downloadAction(String downloadId,String action,Callback cb){request("POST","/api/v1/downloads/"+Uri.encode(downloadId)+"/"+action,new JSONObject(),cb);}
+    public long enqueueCloudFileDownload(String downloadId){android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(Uri.parse(getBackendUrl()+"/api/v1/downloads/"+Uri.encode(downloadId)+"/file"));req.addRequestHeader("Authorization","Bearer "+getToken());req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setTitle("Aeges cloud download");req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);return ((android.app.DownloadManager)context.getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(req);}
     public void addonCatalog(Callback cb){request("GET","/api/v1/addons/repository",null,cb);}
     public void installedAddons(Callback cb){request("GET","/api/v1/addons/list",null,cb);}
     public void toggleAddon(String addonId,boolean enabled,Callback cb){try{request("POST","/api/v1/addons/toggle",new JSONObject().put("addonId",addonId).put("enabled",enabled),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}

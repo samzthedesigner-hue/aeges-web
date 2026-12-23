@@ -63,8 +63,12 @@ export async function searchRoutes(request,env,path) {
  const u=new URL(request.url),q=(u.searchParams.get("q")||"").trim();
  if(path==="/api/v1/autocomplete") {
   if(!q)return json({query:q,suggestions:[]});
-  const d=await fetch("https://api.datamuse.com/sug?s="+enc(q)+"&max=10").then(r=>r.ok?r.json():[]).catch(()=>[]);
-  return json({query:q,suggestions:d.map(x=>x.word).slice(0,10)});
+  const [wiki,ddg]=await Promise.allSettled([
+   fetch("https://en.wikipedia.org/w/api.php?action=opensearch&search="+enc(q)+"&limit=10&format=json").then(r=>r.ok?r.json():[]),
+   fetch("https://duckduckgo.com/ac/?q="+enc(q)+"&type=list").then(r=>r.ok?r.json():[])
+  ]);
+  const values=[...(wiki.status==="fulfilled"?(wiki.value[1]||[]):[]),...(ddg.status==="fulfilled"?ddg.value.map(x=>x.phrase).filter(Boolean):[])],seen=new Set(),suggestions=values.filter(x=>{const k=String(x).toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,10);
+  return json({query:q,suggestions});
  }
  if(!q)return json({error:"A search query is required."},400);
  if(q.length>300)return json({error:"Search query too long."},413);

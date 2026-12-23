@@ -3,7 +3,7 @@ import {authRoutes} from "./lib/auth.js";
 import {searchRoutes,searchSourceCatalog} from "./lib/search.js";
 import {mediaSearchRoutes} from "./lib/media-search.js";
 import {crawlerRoutes} from "./lib/crawler.js";
-import {downloadRoutes} from "./lib/downloads.js";
+import {downloadRoutes,processDownload} from "./lib/downloads.js";
 import {newsRoutes,refreshNews} from "./lib/news.js";
 import {addonsRoutes} from "./lib/addons.js";
 import {clientRoutes,browserDataRoutes} from "./lib/relay.js";
@@ -43,5 +43,6 @@ export default {
    return await dispatch(request,env,ctx,path,user);
   }catch(error){console.error("Aeges API error",path,error);return json({error:"Internal server error",requestId:crypto.randomUUID()},500);}
  },
- async scheduled(controller,env,ctx){ctx.waitUntil(Promise.allSettled([refreshNews(env,"all"),refreshThreatDomains(env)]).then(results=>{for(const r of results)if(r.status==="rejected")console.error("Scheduled Aeges backend task failed",r.reason);}));}
+ async scheduled(controller,env,ctx){ctx.waitUntil(Promise.allSettled([refreshNews(env,"all"),refreshThreatDomains(env)]).then(results=>{for(const r of results)if(r.status==="rejected")console.error("Scheduled Aeges backend task failed",r.reason);}));},
+ async queue(batch,env,ctx){if(batch.queue==="aeges-downloads"){for(const message of batch.messages){const job=message.body||{};try{await processDownload(env,job.downloadId,job.ownerId);message.ack();}catch(error){console.error("Download queue task failed",error);message.retry();}}}}
 };

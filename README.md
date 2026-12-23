@@ -34,7 +34,7 @@ All new endpoints use /api/v1. Legacy AEGIS /api/... aliases are retained where 
 - Auth: POST /auth/register, /auth/login, /auth/logout, /auth/verify-email, /auth/password/change, /auth/password/reset/request, /auth/password/reset; GET /auth/me.
 - Search: GET /search?q=...&type=all|general|programming|academic|books|social|news|education&page=1&limit=20, /search/sources, /autocomplete?q=..., /search/images?q=..., /search/videos?q=....
 - Crawl: POST /crawl, POST /crawl/topic, GET /crawl/jobs, DELETE /crawl/jobs, GET /crawl/search?q=....
-- Downloads: POST /downloads, GET /downloads, GET /downloads/:id, GET /downloads/:id/file, POST /downloads/:id/cancel.
+- Downloads: POST /downloads, GET /downloads, GET /downloads/:id, GET /downloads/:id/file, POST /downloads/:id/pause, /resume and /cancel. Cloud downloads use R2 multipart uploads with persisted progress and a 500 MB limit; an optional Cloudflare Queue continues large jobs across Worker invocations.
 - News: GET /news?category=...&limit=..., GET /news/trending; scheduled refresh every 15 minutes.
 - Add-ons: GET /addons/list, /addons/repository, POST /addons/install, /addons/uninstall, /addons/toggle, /addons/permissions, /addons/execute.
 - Device/relay: POST /register, /heartbeat, /disconnect, /relay/sync, GET /relay/status, /relay/pending, POST /relay/ack, /relay/clear.
