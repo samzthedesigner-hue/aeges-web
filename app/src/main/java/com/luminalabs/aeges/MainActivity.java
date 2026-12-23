@@ -619,13 +619,13 @@ public final class MainActivity extends Activity {
         if(BrowserApi.isSignedIn(this)){
             new AlertDialog.Builder(this).setTitle("Aeges account").setMessage("You are signed in on this device.")
                 .setNegativeButton("Close",null).setNeutralButton("Manage devices",(d,w)->showDevices())
-                .setPositiveButton("Sign out",(d,w)->BrowserApi.logout(this,(data,error)->toast(error==null?"Signed out":error))).show();return;
+                .setPositiveButton("Sign out",(d,w)->BrowserApi.logout(this,(data,error)->{if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);toast(error==null?"Signed out":error);})).show();return;
         }
         EditText email=new EditText(this);email.setSingleLine(true);email.setHint("Email address");email.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Password (12+ characters)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),0);form.addView(email);form.addView(password);
         new AlertDialog.Builder(this).setTitle("Sign in to Aeges").setView(form).setNegativeButton("Cancel",null)
-            .setPositiveButton("Sign in",(d,w)->BrowserApi.login(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->{if(error==null){BrowserApi.registerDevice(this,(device,deviceError)->{});refreshAddonSettings();toast("Signed in to Aeges");}else toast(error);}))
+            .setPositiveButton("Sign in",(d,w)->BrowserApi.login(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->{if(error==null){BrowserApi.registerDevice(this,(device,deviceError)->{});refreshAddonSettings();startDeviceHeartbeat();toast("Signed in to Aeges");}else toast(error);}))
             .setNeutralButton("Create account",(d,w)->BrowserApi.register(this,email.getText().toString().trim(),password.getText().toString(),(data,error)->toast(error==null?"Account created. Sign in to continue.":error))).show();
     }
 
@@ -638,16 +638,18 @@ public final class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed(){Tab t=current();if(t!=null&&t.view.canGoBack())t.view.goBack();else if(tabs.size()>1)closeTab(active);else super.onBackPressed();}
+    private void startDeviceHeartbeat(){
+        if(!BrowserApi.isSignedIn(this)||BrowserApi.baseUrl(this).isEmpty())return;
+        if(deviceHeartbeatTask==null)deviceHeartbeatTask=()->{
+            if(isFinishing()||!BrowserApi.isSignedIn(this))return;
+            BrowserApi.registerDevice(this,(data,error)->{});
+            autocompleteHandler.postDelayed(deviceHeartbeatTask,300000);
+        };
+        autocompleteHandler.removeCallbacks(deviceHeartbeatTask);autocompleteHandler.postDelayed(deviceHeartbeatTask,300000);
+    }
     @Override protected void onResume(){
         super.onResume();
-        if(BrowserApi.isSignedIn(this)&&!BrowserApi.baseUrl(this).isEmpty()){
-            BrowserApi.registerDevice(this,(data,error)->{});
-            if(deviceHeartbeatTask==null)deviceHeartbeatTask=()->{
-                if(!isFinishing()&&BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
-                autocompleteHandler.postDelayed(deviceHeartbeatTask,300000);
-            };
-            autocompleteHandler.removeCallbacks(deviceHeartbeatTask);autocompleteHandler.postDelayed(deviceHeartbeatTask,300000);
-        }
+        if(BrowserApi.isSignedIn(this)&&!BrowserApi.baseUrl(this).isEmpty()){BrowserApi.registerDevice(this,(data,error)->{});startDeviceHeartbeat();}
     }
     @Override protected void onPause(){if(deviceHeartbeatTask!=null)autocompleteHandler.removeCallbacks(deviceHeartbeatTask);saveTabs();super.onPause();}
     @Override protected void onDestroy(){for(Tab t:tabs)t.view.destroy();db.close();super.onDestroy();}
