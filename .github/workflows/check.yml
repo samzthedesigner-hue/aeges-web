@@ -17,6 +17,7 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run check
+      - run: python3 tests/test_migrations.py
   android-build:
     runs-on: ubuntu-latest
     steps:
