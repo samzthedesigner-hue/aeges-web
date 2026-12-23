@@ -372,13 +372,14 @@ public final class MainActivity extends Activity {
         });
     }
     private void showSettings(){
-        String[] opts={"Use desktop site","Search category","Clear browsing history","Clear browser cache","Cloudflare backend URL","Update ad-block filters"};
+        String[] opts={"Use desktop site","Search category","Clear browsing history","Clear browser cache","Cloudflare backend URL","Clear site permissions","Update ad-block filters"};
         new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{
             if(w==0){boolean desktop=getPreferences(0).getBoolean("desktop",false);desktop=!desktop;getPreferences(0).edit().putBoolean("desktop",desktop).apply();for(Tab t:tabs){WebSettings s=t.view.getSettings();String ua=WebSettings.getDefaultUserAgent(this);s.setUserAgentString(desktop?ua.replace("Android","X11; Linux x86_64").replace("Mobile",""):ua);}if(current()!=null)current().view.reload();}
             else if(w==1)showSearchCategoryDialog();
             else if(w==2)BrowserApi.delete(this,"/api/v1/history",(data,error)->toast(error==null?"History cleared":error));
             else if(w==3){for(Tab t:tabs)t.view.clearCache(true);toast("Cache cleared");}
             else if(w==4)showBackendUrlDialog();
+            else if(w==5){db.clearSitePermissions();toast("Saved site permissions cleared.");}
             else AdBlocker.update(this,(count,error)->toast(error==null?"Ad-block filters updated ("+count+" domains)":"Filter update failed: "+error));
         }).show();
     }
