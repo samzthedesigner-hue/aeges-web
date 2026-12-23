@@ -63,7 +63,7 @@ public final class MainActivity extends Activity {
         WebSettings s=t.view.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setUserAgentString(s.getUserAgentString()+" AegesBrowser/0.1");
         if(priv){s.setCacheMode(WebSettings.LOAD_NO_CACHE);t.view.clearCache(true);}
         t.view.setWebViewClient(new WebViewClient(){
-            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){String target=r.getUrl().toString();if(safeApproved.remove(target))return false;if(api.isConfigured()){api.checkUrl(target,(data,error)->{if(error!=null){v.loadUrl(target);}else if(data!=null&&data.optBoolean("safe",true)){safeApproved.add(target);v.loadUrl(target);}else toast("Aeges blocked a reported unsafe website");});return true;}return false;}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){String target=r.getUrl().toString();if(safeApproved.remove(target))return false;if(!target.startsWith("http://")&&!target.startsWith("https://"))return false;if(api.isConfigured()){api.checkUrl(target,(data,error)->{if(error!=null||data==null){safeApproved.add(target);v.loadUrl(target);}else if(data.optBoolean("safe",true)){safeApproved.add(target);v.loadUrl(target);}else toast("Aeges blocked a reported unsafe website");});return true;}return false;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 if(AdBlocker.shouldBlock(r.getUrl().toString()))return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));
                 return super.shouldInterceptRequest(v,r);
@@ -140,15 +140,15 @@ public final class MainActivity extends Activity {
         org.json.JSONArray events=new org.json.JSONArray();
         Cursor c=null;
         try{
-            c=db.getReadableDatabase().query("bookmarks",new String[]{"title","url","folder","created_at"},null,null,null,null,"created_at DESC","100");
+            c=db.getReadableDatabase().query("bookmarks",new String[]{"title","url","folder","created_at"},null,null,null,null,"created_at DESC","60");
             while(c.moveToNext()){org.json.JSONObject p=new org.json.JSONObject().put("title",c.getString(0)).put("url",c.getString(1)).put("folder",c.getString(2));events.put(new org.json.JSONObject().put("type","bookmark").put("payload",p).put("createdAt",c.getLong(3)/1000));}
         }catch(Exception ignored){}finally{if(c!=null)c.close();}
         try{
-            c=db.getReadableDatabase().query("history",new String[]{"title","url","visited_at"},null,null,null,null,"visited_at DESC","100");
+            c=db.getReadableDatabase().query("history",new String[]{"title","url","visited_at"},null,null,null,null,"visited_at DESC","60");
             while(c.moveToNext()){org.json.JSONObject p=new org.json.JSONObject().put("title",c.getString(0)).put("url",c.getString(1));events.put(new org.json.JSONObject().put("type","history").put("payload",p).put("createdAt",c.getLong(2)/1000));}
         }catch(Exception ignored){}finally{if(c!=null)c.close();}
         try{
-            c=db.getReadableDatabase().query("reading_list",new String[]{"title","url","saved_at"},null,null,null,null,"saved_at DESC","100");
+            c=db.getReadableDatabase().query("reading_list",new String[]{"title","url","saved_at"},null,null,null,null,"saved_at DESC","60");
             while(c.moveToNext()){org.json.JSONObject p=new org.json.JSONObject().put("title",c.getString(0)).put("url",c.getString(1));events.put(new org.json.JSONObject().put("type","reading_list").put("payload",p).put("createdAt",c.getLong(2)/1000));}
         }catch(Exception ignored){}finally{if(c!=null)c.close();}
         api.pushEvents(events,(data,error)->toast(error==null?"Local browser data synced to Aeges Cloudflare database":"Cloud sync incomplete: "+error));
