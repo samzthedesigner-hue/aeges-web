@@ -9,6 +9,7 @@ import { handleAddons } from "./addons.js";
 import { handleSettings } from "./settings.js";
 import { searchImages, searchVideos } from "./media_search.js";
 import { handleCache } from "./cache_api.js";
+import { handleSearchHistory } from "./search_history.js";
 
 const API_PREFIX = "/api/v1/";
 function json(data, status = 200) {
@@ -34,6 +35,7 @@ export default {
     if (url.pathname === API_PREFIX + "addons" || url.pathname.startsWith(API_PREFIX + "addons/")) return handleAddons(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "settings") return handleSettings(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "cache/stats" || url.pathname === API_PREFIX + "cache/clear") return handleCache(request,env,url.pathname,url.origin);
+    if (url.pathname === API_PREFIX + "search/history" || url.pathname.startsWith(API_PREFIX + "search/history/")) return handleSearchHistory(request,env,url.pathname);
     if (["/api/v1/bookmarks","/api/v1/history","/api/v1/reading-list","/api/v1/devices"].some(p => url.pathname === p || url.pathname.startsWith(p + "/"))) return handleData(request, env, url.pathname);
     if (url.pathname === API_PREFIX + "health" && (request.method === "GET" || request.method === "HEAD")) {
       return json({ ok: true, service: "aeges-browser-api", version: "0.4.0", timestamp: new Date().toISOString(), database: Boolean(env.DB) });
