@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     private static final int WEB_PERMISSION_REQUEST=71,GEO_PERMISSION_REQUEST=72;
     private static final class Tab { WebView view; String title="New tab",url=""; boolean privateTab,loaded,readerMode,darkMode; }
     @Override public void onCreate(Bundle b) {
-        super.onCreate(b); db=new BrowserDb(this); AdBlocker.loadCache(this); buildUi(); restoreTabs(); if(!BrowserApi.baseUrl(this).isEmpty())AdBlocker.update(this,(count,error)->{}); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
+        super.onCreate(b); db=new BrowserDb(this); AdBlocker.loadCache(this); buildUi(); AdBlocker.setEnabled(getPreferences(0).getBoolean("addon_ad_blocker",true)); restoreTabs(); if(!BrowserApi.baseUrl(this).isEmpty())AdBlocker.update(this,(count,error)->{}); if(BrowserApi.isSignedIn(this))BrowserApi.registerDevice(this,(data,error)->{});
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7);
     }
@@ -93,7 +93,7 @@ public final class MainActivity extends Activity {
                 return super.shouldInterceptRequest(v,r);
             }
             @Override public void onPageStarted(WebView v,String url,Bitmap icon){t.loaded=true;t.url=url;if(active==tabs.indexOf(t))address.setText(url);}
-            @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
+            @Override public void onPageFinished(WebView v,String url){t.url=url;t.title=v.getTitle()==null?url:v.getTitle();if(!t.privateTab){try{org.json.JSONObject visit=new org.json.JSONObject();visit.put("title",t.title);visit.put("url",url);BrowserApi.post(MainActivity.this,"/api/v1/history",visit,(data,error)->{});}catch(Exception ignored){}}if(getPreferences(0).getBoolean("addon_dark_mode",false))applyDarkMode(t,true);if(active==tabs.indexOf(t)){address.setText(url);refreshTabs();}}
         });
         t.view.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest request){runOnUiThread(()->askWebPermission(request));}
@@ -107,7 +107,10 @@ public final class MainActivity extends Activity {
             @Override public boolean onCreateWindow(WebView view,boolean dialog,boolean gesture,android.os.Message resultMsg){return false;}
         });
         t.view.setDownloadListener((url,ua,disposition,mime,length)->{
+            if((mime!=null&&(mime.startsWith("video/")||mime.startsWith("audio/")))&&!getPreferences(0).getBoolean("addon_video_downloads",true)){toast("Video and audio downloads are disabled in Add-ons.");return;}
             android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(Uri.parse(url));
+            String cookie=CookieManager.getInstance().getCookie(url);if(cookie!=null)req.addRequestHeader("Cookie",cookie);
+            req.addRequestHeader("User-Agent",ua);
             req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             req.setTitle(URLUtil.guessFileName(url,disposition,mime));req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);
             ((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
@@ -228,7 +231,7 @@ public final class MainActivity extends Activity {
     }
     private String reqTitle(String url,String disposition,String mime){return URLUtil.guessFileName(url,disposition,mime);}
     private void showBrowserMenu(){
-        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","Check site safety","News","Settings","Aeges account"};
+        String[] options={"Bookmarks","History","Downloads","Reading list","Save current page","Reader mode","Dark mode","Screenshot","Check site safety","News","Add-ons","Settings","Aeges account"};
         new AlertDialog.Builder(this).setTitle("Aeges Browser").setItems(options,(d,which)->{
             if(which==0)showSavedRows("bookmarks","title","url");
             else if(which==1)showHistory();
@@ -240,7 +243,8 @@ public final class MainActivity extends Activity {
             else if(which==7)captureScreenshot();
             else if(which==8)checkCurrentSiteSafety();
             else if(which==9)showNews();
-            else if(which==10)showSettings();
+            else if(which==10)showAddons();
+            else if(which==11)showSettings();
             else showAccount();
         }).show();
     }
@@ -272,6 +276,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void toggleReaderMode(){
+        if(!getPreferences(0).getBoolean("addon_reader_mode",true)){toast("Reader mode is disabled in Add-ons.");return;}
         Tab t=current();if(t==null||t.url.isEmpty())return;
         if(t.readerMode){t.readerMode=false;t.view.reload();return;}
         t.readerMode=true;
@@ -279,13 +284,17 @@ public final class MainActivity extends Activity {
         t.view.evaluateJavascript(script,null);toast("Reader mode enabled. Reload the page to exit.");
     }
     private void toggleDarkMode(){
-        Tab t=current();if(t==null)return;t.darkMode=!t.darkMode;
-        String script=t.darkMode
+        if(!getPreferences(0).getBoolean("addon_dark_mode",false)){toast("Dark mode is disabled in Add-ons.");return;}
+        Tab t=current();if(t==null)return;t.darkMode=!t.darkMode;applyDarkMode(t,t.darkMode);
+    }
+    private void applyDarkMode(Tab t,boolean enabled){
+        String script=enabled
             ? "(function(){if(document.getElementById('aeges-dark-mode'))return;var s=document.createElement('style');s.id='aeges-dark-mode';s.textContent='html{background:#111!important;filter:invert(.88) hue-rotate(180deg)}img,video,iframe,canvas{filter:invert(1) hue-rotate(180deg)}';document.documentElement.appendChild(s)})()"
             : "(function(){var s=document.getElementById('aeges-dark-mode');if(s)s.remove()})()";
         t.view.evaluateJavascript(script,null);
     }
     private void captureScreenshot(){
+        if(!getPreferences(0).getBoolean("addon_screenshot",true)){toast("Screenshots are disabled in Add-ons.");return;}
         Tab t=current();if(t==null||t.view.getWidth()<=0||t.view.getHeight()<=0){toast("No page to capture.");return;}
         android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(t.view.getWidth(),t.view.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
         t.view.draw(new android.graphics.Canvas(bitmap));
@@ -350,6 +359,26 @@ public final class MainActivity extends Activity {
         }).show();
     }
 
+    private void showAddons(){
+        BrowserApi.get(this,"/api/v1/addons",(data,error)->{
+            if(error!=null){toast(error);return;}
+            org.json.JSONArray items=data.optJSONArray("items");if(items==null||items.length()==0){toast("No built-in add-ons are available.");return;}
+            String[] ids=new String[items.length()],names=new String[items.length()];boolean[] enabled=new boolean[items.length()];
+            for(int i=0;i<items.length();i++){org.json.JSONObject item=items.optJSONObject(i);ids[i]=item==null?"":item.optString("id");names[i]=item==null?"":item.optString("name")+" — "+item.optString("description");enabled[i]=item!=null&&item.optInt("enabled",0)==1;}
+            new AlertDialog.Builder(this).setTitle("Aeges Add-ons").setMultiChoiceItems(names,enabled,(dialog,which,isChecked)->{
+                String id=ids[which];try{
+                    org.json.JSONObject body=new org.json.JSONObject();body.put("enabled",isChecked);
+                    BrowserApi.post(this,"/api/v1/addons/"+id+"/toggle",body,(result,err)->{
+                        if(err!=null){toast("Unable to update "+id+": "+err);return;}
+                        getPreferences(0).edit().putBoolean("addon_"+id,isChecked).apply();
+                        if(id.equals("ad_blocker"))AdBlocker.setEnabled(isChecked);
+                        if(id.equals("dark_mode"))for(Tab tab:tabs){tab.darkMode=isChecked;applyDarkMode(tab,isChecked);}
+                        toast((isChecked?"Enabled ":"Disabled ")+id.replace('_',' '));
+                    });
+                }catch(Exception e){toast("Unable to update add-on.");}
+            }).setPositiveButton("Done",null).show();
+        });
+    }
     private void showSearchCategoryDialog(){
         String[] categories={"All","General","Programming","Academic","Books","News","Social","Education"};
         String[] values={"all","general","programming","academic","books","news","social","education"};
