@@ -141,9 +141,10 @@ public final class MainActivity extends Activity {
         tabs.add(t);active=tabs.size()-1;viewport.removeAllViews();viewport.addView(t.view,new FrameLayout.LayoutParams(-1,-1));address.setText("");refreshTabs();if(!restoringTabs)showHomePage(t);
     }
     private void showHomePage(Tab tab){
-        Runnable fallback=()->renderHomePage(tab,null);
+        Runnable fallback=()->{if(tabs.contains(tab))renderHomePage(tab,null);};
         if(!BrowserApi.isSignedIn(this)){fallback.run();return;}
         BrowserApi.get(this,"/api/v1/bookmarks",(data,error)->{
+            if(!tabs.contains(tab))return;
             if(error!=null){fallback.run();return;}
             renderHomePage(tab,data.optJSONArray("items"));
         });
