@@ -79,6 +79,9 @@ public final class AegesApiClient {
     public void saveReadingList(String title,String url,Callback cb){try{request("POST","/api/v1/reading-list",new JSONObject().put("title",title).put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void startCloudDownload(String url,Callback cb){try{request("POST","/api/v1/downloads",new JSONObject().put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void addonCatalog(Callback cb){request("GET","/api/v1/addons/repository",null,cb);}
+    public void installedAddons(Callback cb){request("GET","/api/v1/addons/list",null,cb);}
+    public void toggleAddon(String addonId,boolean enabled,Callback cb){try{request("POST","/api/v1/addons/toggle",new JSONObject().put("addonId",addonId).put("enabled",enabled),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
+    public void setAddonPermission(String addonId,String permission,boolean granted,Callback cb){try{request("POST","/api/v1/addons/permissions",new JSONObject().put("addonId",addonId).put("permission",permission).put("granted",granted),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void installAddon(String addonId,Callback cb){try{request("POST","/api/v1/addons/install",new JSONObject().put("addonId",addonId),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void close(){io.shutdownNow();}
 }
