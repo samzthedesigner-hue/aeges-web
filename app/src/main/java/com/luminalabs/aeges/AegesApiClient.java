@@ -74,7 +74,9 @@ public final class AegesApiClient {
     public void autocomplete(String query,Callback cb){request("GET","/api/v1/autocomplete?q="+Uri.encode(query),null,cb);}
     public void search(String query,Callback cb){search(query,"all",cb);}
     public void search(String query,String type,Callback cb){try{pushEvent("search",new JSONObject().put("query",query).put("type",type));}catch(Exception ignored){}String endpoint=("images".equals(type)||"videos".equals(type))?"/api/v1/search/"+type:"/api/v1/search";request("GET",endpoint+"?q="+Uri.encode(query)+"&type="+Uri.encode(type)+"&limit=20",null,cb);}
-    public void news(Callback cb){request("GET","/api/v1/news?category=all&limit=30",null,cb);}
+    public void news(Callback cb){news("all",cb);}
+    public void news(String category,Callback cb){request("GET","/api/v1/news?category="+Uri.encode(category)+"&limit=30",null,cb);}
+    public void trendingNews(Callback cb){request("GET","/api/v1/news/trending",null,cb);}
     public void crawl(String url,Callback cb){try{request("POST","/api/v1/crawl",new JSONObject().put("url",url),cb);}catch(Exception e){if(cb!=null)cb.complete(null,e.getMessage());}}
     public void heartbeat(){if(isSignedIn())try{request("POST","/api/v1/heartbeat",new JSONObject().put("clientId",deviceId),null);}catch(Exception ignored){}}
     public void disconnect(){if(isSignedIn())try{request("POST","/api/v1/disconnect",new JSONObject().put("clientId",deviceId),null);}catch(Exception ignored){}}
